@@ -112,18 +112,18 @@ public final class ChessBoardView extends View {
 
     private void loadPieceDrawables() {
         Context c = getContext();
-        pieceDrawables.put('P', ContextCompat.getDrawable(c, R.drawable.ola2_wp));
-        pieceDrawables.put('p', ContextCompat.getDrawable(c, R.drawable.ola2_bp));
-        pieceDrawables.put('N', ContextCompat.getDrawable(c, R.drawable.ola2_wn));
-        pieceDrawables.put('n', ContextCompat.getDrawable(c, R.drawable.ola2_bn));
-        pieceDrawables.put('B', ContextCompat.getDrawable(c, R.drawable.ola2_wb));
-        pieceDrawables.put('b', ContextCompat.getDrawable(c, R.drawable.ola2_bb));
-        pieceDrawables.put('R', ContextCompat.getDrawable(c, R.drawable.ola2_wr));
-        pieceDrawables.put('r', ContextCompat.getDrawable(c, R.drawable.ola2_br));
-        pieceDrawables.put('Q', ContextCompat.getDrawable(c, R.drawable.ola2_wq));
-        pieceDrawables.put('q', ContextCompat.getDrawable(c, R.drawable.ola2_bq));
-        pieceDrawables.put('K', ContextCompat.getDrawable(c, R.drawable.ola2_wk));
-        pieceDrawables.put('k', ContextCompat.getDrawable(c, R.drawable.ola2_bk));
+        pieceDrawables.put('P', ContextCompat.getDrawable(c, R.drawable.neo_wp));
+        pieceDrawables.put('p', ContextCompat.getDrawable(c, R.drawable.neo_bp));
+        pieceDrawables.put('N', ContextCompat.getDrawable(c, R.drawable.neo_wn));
+        pieceDrawables.put('n', ContextCompat.getDrawable(c, R.drawable.neo_bn));
+        pieceDrawables.put('B', ContextCompat.getDrawable(c, R.drawable.neo_wb));
+        pieceDrawables.put('b', ContextCompat.getDrawable(c, R.drawable.neo_bb));
+        pieceDrawables.put('R', ContextCompat.getDrawable(c, R.drawable.neo_wr));
+        pieceDrawables.put('r', ContextCompat.getDrawable(c, R.drawable.neo_br));
+        pieceDrawables.put('Q', ContextCompat.getDrawable(c, R.drawable.neo_wq));
+        pieceDrawables.put('q', ContextCompat.getDrawable(c, R.drawable.neo_bq));
+        pieceDrawables.put('K', ContextCompat.getDrawable(c, R.drawable.neo_wk));
+        pieceDrawables.put('k', ContextCompat.getDrawable(c, R.drawable.neo_bk));
     }
 
     public void setGame(ChessGame game) {
