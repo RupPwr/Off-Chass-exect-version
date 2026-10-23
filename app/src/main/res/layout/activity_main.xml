@@ -1000,8 +1000,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:max="2100"
-                        android:progress="1400"
+                        android:max="20"
+                        android:progress="13"
                         android:progressTint="@color/gold_accent"
                         android:thumbTint="@color/gold_accent" />
                 </LinearLayout>

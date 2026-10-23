@@ -75,6 +75,21 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private static final String KEY_PLAYER_LEVEL = "player_level";
     private static final String KEY_PLAYER_NAME = "player_name";
 
+    public static final int MIN_ELO = 100;
+    public static final int MAX_ELO = 2100;
+    public static final int ELO_STEP = 100;
+    public static final int ELO_STEPS_COUNT = (MAX_ELO - MIN_ELO) / ELO_STEP; // 20 steps (100 to 2100)
+
+    public static int eloToProgress(int elo) {
+        int clamped = Math.max(MIN_ELO, Math.min(MAX_ELO, elo));
+        return Math.round((clamped - MIN_ELO) / (float) ELO_STEP);
+    }
+
+    public static int progressToElo(int progress) {
+        int clampedProgress = Math.max(0, Math.min(ELO_STEPS_COUNT, progress));
+        return MIN_ELO + clampedProgress * ELO_STEP;
+    }
+
     private ChessGame game;
     private SoundManager soundManager;
     private Vibrator vibrator;
@@ -211,7 +226,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int themeIdx = prefs.getInt(KEY_THEME, 0);
         boolean animsEnabled = prefs.getBoolean(KEY_ANIMATIONS, true);
         boolean arrowEnabled = prefs.getBoolean(KEY_ARROW, false);
-        engineElo = prefs.getInt(KEY_ELO, 1400);
+        engineElo = progressToElo(eloToProgress(prefs.getInt(KEY_ELO, 1400)));
         gameMode = prefs.getInt(KEY_MODE, MODE_PC_VS_PLAYER);
 
         soundManager = new SoundManager(this);
@@ -405,12 +420,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnThemeWalnut.setOnClickListener(v -> selectTheme(1));
         btnThemeNavy.setOnClickListener(v -> selectTheme(2));
 
-        sliderSettingsElo.setProgress(engineElo);
+        sliderSettingsElo.setProgress(eloToProgress(engineElo));
         tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
         sliderSettingsElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                engineElo = Math.max(50, progress);
+                engineElo = progressToElo(progress);
                 tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
                 updateHomeAiSubtitle();
                 if (fromUser) {
@@ -968,7 +983,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (humanSide == ChessGame.Side.WHITE) rbSideWhite.setChecked(true);
         else rbSideBlack.setChecked(true);
 
-        sliderDialogElo.setProgress(engineElo);
+        sliderDialogElo.setProgress(eloToProgress(engineElo));
         tvDialogEloValue.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
 
         rgMode.setOnCheckedChangeListener((group, checkedId) -> {
@@ -980,7 +995,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         sliderDialogElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                int elo = Math.max(50, progress);
+                int elo = progressToElo(progress);
                 tvDialogEloValue.setText(elo + " Elo — " + ChessEngine.getSkillTierName(elo));
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
@@ -991,7 +1006,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnConfirm.setOnClickListener(v -> {
             int selectedMode = rbPcVsPlayer.isChecked() ? MODE_PC_VS_PLAYER : MODE_TWO_PLAYER;
             ChessGame.Side side = rbSideWhite.isChecked() ? ChessGame.Side.WHITE : ChessGame.Side.BLACK;
-            int chosenElo = sliderDialogElo.getProgress();
+            int chosenElo = progressToElo(sliderDialogElo.getProgress());
             dialog.dismiss();
             startNewGame(selectedMode, side, chosenElo, true);
             showScreen(SCREEN_GAME);
@@ -1191,10 +1206,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         currentScreen = state.getInt("screen", SCREEN_GAME);
         gameMode = state.getInt("mode", MODE_PC_VS_PLAYER);
         humanSide = ChessGame.Side.values()[state.getInt("side", 0)];
-        engineElo = state.getInt("elo", 1400);
+        engineElo = progressToElo(eloToProgress(state.getInt("elo", 1400)));
         boolean flipped = state.getBoolean("flipped", false);
         chessBoardView.setFlipped(flipped);
-        sliderSettingsElo.setProgress(engineElo);
+        sliderSettingsElo.setProgress(eloToProgress(engineElo));
         updateHomeAiSubtitle();
         updateUi();
     }
@@ -1560,19 +1575,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         TextView tvEloLabel = dialog.findViewById(R.id.tvAiDialogEloLabel);
         SeekBar sliderElo = dialog.findViewById(R.id.sliderAiDialogElo);
-        sliderElo.setProgress(engineElo);
+        sliderElo.setProgress(eloToProgress(engineElo));
         tvEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
 
         sliderElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                int elo = Math.max(50, progress);
+                int elo = progressToElo(progress);
                 tvEloLabel.setText(elo + " Elo — " + ChessEngine.getSkillTierName(elo));
                 if (fromUser) {
                     engineElo = elo;
                     savePrefInt(KEY_ELO, elo);
                     tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
-                    sliderSettingsElo.setProgress(engineElo);
+                    sliderSettingsElo.setProgress(eloToProgress(engineElo));
                     updateHomeAiSubtitle();
                 }
             }
@@ -1587,7 +1602,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnStart.setOnClickListener(v -> {
             ChessGame.Side side = rbWhite.isChecked() ? ChessGame.Side.WHITE : ChessGame.Side.BLACK;
             humanSide = side;
-            int chosenElo = sliderElo.getProgress();
+            int chosenElo = progressToElo(sliderElo.getProgress());
             dialog.dismiss();
             startNewGame(MODE_PC_VS_PLAYER, side, chosenElo, true);
             showScreen(SCREEN_GAME);

@@ -124,4 +124,25 @@ public class ChessTest {
         assertEquals(ChessGame.Outcome.WHITE_WINS, game.getOutcome());
         assertEquals("Black resigned — White wins!", game.describePosition());
     }
+
+    @Test
+    public void testElo100Increments() {
+        // Test all 21 steps from 100 to 2100 in 100 increments
+        for (int step = 0; step <= 20; step++) {
+            int expectedElo = 100 + step * 100;
+            assertEquals(expectedElo, MainActivity.progressToElo(step));
+            assertEquals(step, MainActivity.eloToProgress(expectedElo));
+        }
+
+        // Test boundary clamping
+        assertEquals(100, MainActivity.progressToElo(-5));
+        assertEquals(2100, MainActivity.progressToElo(99));
+        assertEquals(0, MainActivity.eloToProgress(0));
+        assertEquals(0, MainActivity.eloToProgress(50));
+        assertEquals(20, MainActivity.eloToProgress(2500));
+
+        // Test rounding of intermediate values
+        assertEquals(1400, MainActivity.progressToElo(MainActivity.eloToProgress(1430)));
+        assertEquals(1500, MainActivity.progressToElo(MainActivity.eloToProgress(1460)));
+    }
 }
