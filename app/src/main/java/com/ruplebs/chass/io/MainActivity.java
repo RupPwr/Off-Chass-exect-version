@@ -122,7 +122,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private ImageView ivBrandIcon;
     private TextView tvAppTitle;
     private FrameLayout btnTopProfileAvatar;
-    private ImageButton btnTopSound;
 
     // Bottom Navigation Bar Views
     private LinearLayout bottomNavigationBar;
@@ -286,7 +285,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         ivBrandIcon = findViewById(R.id.ivBrandIcon);
         tvAppTitle = findViewById(R.id.tvAppTitle);
         btnTopProfileAvatar = findViewById(R.id.btnTopProfileAvatar);
-        btnTopSound = findViewById(R.id.btnTopSound);
 
         // Bottom Navigation Bar
         bottomNavigationBar = findViewById(R.id.bottomNavigationBar);
@@ -402,7 +400,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         // Top Bar Navigation
         btnTopBack.setOnClickListener(v -> showScreen(SCREEN_HOME));
         btnTopProfileAvatar.setOnClickListener(v -> showProfileDialog());
-        btnTopSound.setOnClickListener(v -> toggleSound());
 
         // Bottom Navigation Bar
         btnBottomPlay.setOnClickListener(v -> showScreen(SCREEN_HOME));
@@ -595,7 +592,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void updateSoundButtonIcon() {
-        btnTopSound.setImageResource(soundManager.isEnabled() ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
+        // Sound button removed from Home Screen top bar
     }
 
     private void selectTheme(int index) {
