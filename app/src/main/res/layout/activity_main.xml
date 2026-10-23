@@ -601,87 +601,97 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Player 2 / Opponent Card -->
+                <!-- Player 2 / Opponent Row (Right-aligned, compact width) -->
                 <LinearLayout
-                    android:id="@+id/cardTopPlayer"
+                    android:id="@+id/layoutTopPlayerRow"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:background="@drawable/bg_player_card_inactive"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp">
+                    android:gravity="end|center_vertical"
+                    android:orientation="horizontal">
 
-                    <FrameLayout
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:background="@drawable/bg_avatar_circle">
-
-                        <ImageView
-                            android:id="@+id/ivTopAvatar"
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="Opponent Avatar"
-                            android:src="@drawable/ic_robot"
-                            app:tint="@color/gold_accent" />
-                    </FrameLayout>
-
+                    <!-- Player 2 / Opponent Card -->
                     <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:id="@+id/cardTopPlayer"
+                        android:layout_width="wrap_content"
+                        android:layout_height="54dp"
+                        android:background="@drawable/bg_player_card_inactive"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
 
-                        <TextView
-                            android:id="@+id/tvTopName"
+                        <FrameLayout
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_avatar_circle">
+
+                            <ImageView
+                                android:id="@+id/ivTopAvatar"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Opponent Avatar"
+                                android:src="@drawable/ic_robot"
+                                app:tint="@color/gold_accent" />
+                        </FrameLayout>
+
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:fontFamily="sans-serif-bold"
-                            android:maxLines="1"
-                            android:text="Computer"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
+                            android:layout_marginStart="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvTopName"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:fontFamily="sans-serif-bold"
+                                android:maxWidth="110dp"
+                                android:maxLines="1"
+                                android:text="Computer"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/tvTopCaptured"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:fontFamily="monospace"
+                                android:maxLines="1"
+                                android:text=""
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
 
                         <TextView
-                            android:id="@+id/tvTopCaptured"
+                            android:id="@+id/tvTopDiff"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:fontFamily="monospace"
-                            android:maxLines="1"
+                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="6dp"
+                            android:fontFamily="sans-serif-black"
                             android:text=""
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp" />
+                            android:textColor="@color/gold_accent"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvTopStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_chip"
+                            android:fontFamily="sans-serif-bold"
+                            android:paddingStart="8dp"
+                            android:paddingTop="3dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="3dp"
+                            android:text="Thinking..."
+                            android:textColor="@color/gold_accent"
+                            android:textSize="11sp"
+                            android:visibility="gone" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvTopDiff"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:fontFamily="sans-serif-black"
-                        android:text=""
-                        android:textColor="@color/gold_accent"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tvTopStatus"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_chip"
-                        android:fontFamily="sans-serif-bold"
-                        android:paddingStart="8dp"
-                        android:paddingTop="3dp"
-                        android:paddingEnd="8dp"
-                        android:paddingBottom="3dp"
-                        android:text="Thinking..."
-                        android:textColor="@color/gold_accent"
-                        android:textSize="11sp"
-                        android:visibility="gone" />
                 </LinearLayout>
 
                 <!-- Chess Board -->
@@ -691,101 +701,109 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal" />
 
-                <!-- Player 1 / You Card -->
+                <!-- Player 1 / You Row (Left-aligned Card + Right-aligned Undo Button) -->
                 <LinearLayout
-                    android:id="@+id/cardBottomPlayer"
+                    android:id="@+id/layoutBottomPlayerRow"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_player_card_active"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp">
+                    android:orientation="horizontal">
 
-                    <FrameLayout
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:background="@drawable/bg_avatar_circle">
-
-                        <ImageView
-                            android:id="@+id/ivBottomAvatar"
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="Your Avatar"
-                            android:src="@drawable/ic_person"
-                            app:tint="@color/gold_accent" />
-                    </FrameLayout>
-
+                    <!-- Player 1 / You Card -->
                     <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:id="@+id/cardBottomPlayer"
+                        android:layout_width="wrap_content"
+                        android:layout_height="54dp"
+                        android:background="@drawable/bg_player_card_active"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
 
-                        <TextView
-                            android:id="@+id/tvBottomName"
+                        <FrameLayout
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_avatar_circle">
+
+                            <ImageView
+                                android:id="@+id/ivBottomAvatar"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Your Avatar"
+                                android:src="@drawable/ic_person"
+                                app:tint="@color/gold_accent" />
+                        </FrameLayout>
+
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:fontFamily="sans-serif-bold"
-                            android:maxLines="1"
-                            android:text="You"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
+                            android:layout_marginStart="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvBottomName"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:fontFamily="sans-serif-bold"
+                                android:maxWidth="110dp"
+                                android:maxLines="1"
+                                android:text="You"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/tvBottomCaptured"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:fontFamily="monospace"
+                                android:maxLines="1"
+                                android:text=""
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
 
                         <TextView
-                            android:id="@+id/tvBottomCaptured"
+                            android:id="@+id/tvBottomDiff"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:fontFamily="monospace"
-                            android:maxLines="1"
+                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="6dp"
+                            android:fontFamily="sans-serif-black"
                             android:text=""
-                            android:textColor="@color/text_secondary"
+                            android:textColor="@color/gold_accent"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvTurnIndicator"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_chip"
+                            android:fontFamily="sans-serif-bold"
+                            android:paddingStart="8dp"
+                            android:paddingTop="3dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="3dp"
+                            android:text="To move"
+                            android:textColor="@color/green_accent"
                             android:textSize="11sp" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/tvBottomDiff"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:fontFamily="sans-serif-black"
-                        android:text=""
-                        android:textColor="@color/gold_accent"
-                        android:textSize="12sp" />
+                    <!-- Spacer between Player 1 Card and Undo Button -->
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
 
-                    <TextView
-                        android:id="@+id/tvTurnIndicator"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_chip"
-                        android:fontFamily="sans-serif-bold"
-                        android:paddingStart="8dp"
-                        android:paddingTop="3dp"
-                        android:paddingEnd="8dp"
-                        android:paddingBottom="3dp"
-                        android:text="To move"
-                        android:textColor="@color/green_accent"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- 3. ACTION BUTTON: Enlarged Undo circular button directly below Player 1 Card on Right Side -->
-                <LinearLayout
-                    android:id="@+id/layoutGameActions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="end|center_vertical"
-                    android:orientation="horizontal">
-
+                    <!-- Undo Button: Height matching Card height (54dp) -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnUndo"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
+                        android:layout_marginStart="10dp"
                         android:backgroundTint="@color/surface_card"
                         android:contentDescription="Undo"
                         android:insetLeft="0dp"
@@ -793,7 +811,7 @@
                         android:insetRight="0dp"
                         android:insetBottom="0dp"
                         android:padding="0dp"
-                        app:cornerRadius="26dp"
+                        app:cornerRadius="27dp"
                         app:icon="@drawable/ic_undo"
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
