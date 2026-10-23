@@ -64,7 +64,7 @@ public final class ChessBoardView extends View {
     private boolean inputEnabled = true;
     private int themeIndex = 0; // 0 = Tournament Green, 1 = Walnut Wood, 2 = Slate Navy
     private boolean animationsEnabled = true;
-    private boolean showTrajectoryArrow = true;
+    private boolean showTrajectoryArrow = false;
 
     private float left, top, sqSize;
 

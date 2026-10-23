@@ -210,7 +210,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true);
         int themeIdx = prefs.getInt(KEY_THEME, 0);
         boolean animsEnabled = prefs.getBoolean(KEY_ANIMATIONS, true);
-        boolean arrowEnabled = prefs.getBoolean(KEY_ARROW, true);
+        boolean arrowEnabled = prefs.getBoolean(KEY_ARROW, false);
         engineElo = prefs.getInt(KEY_ELO, 1400);
         gameMode = prefs.getInt(KEY_MODE, MODE_PC_VS_PLAYER);
 
