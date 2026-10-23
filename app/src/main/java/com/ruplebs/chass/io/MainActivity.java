@@ -1,7 +1,10 @@
 package com.ruplebs.chass.io;
 
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
 import android.app.Dialog;
 import android.content.Context;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -95,6 +98,17 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private Vibrator vibrator;
     private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    // Crown icon animation on Home Screen
+    private AnimatorSet crownAnimation;
+    private final Handler crownHandler = new Handler(Looper.getMainLooper());
+    private final Runnable crownAnimationRunnable = new Runnable() {
+        @Override
+        public void run() {
+            triggerCrownWiggle();
+            crownHandler.postDelayed(this, 5000);
+        }
+    };
 
     private int currentScreen = SCREEN_HOME;
     private int gameMode = MODE_PC_VS_PLAYER;
@@ -528,11 +542,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             ivBrandIcon.setVisibility(View.VISIBLE);
             tvAppTitle.setText("Profile Setup");
             btnTopProfileAvatar.setVisibility(View.GONE);
+            stopCrownAnimation();
         } else if (screen == SCREEN_HOME) {
             btnTopBack.setVisibility(View.GONE);
             ivBrandIcon.setVisibility(View.VISIBLE);
             tvAppTitle.setText("Off Chass");
             btnTopProfileAvatar.setVisibility(View.VISIBLE);
+            startCrownAnimation();
 
             // Update Home Active Game Status
             boolean hasActiveGame = !game.getHistory().isEmpty() && !game.isGameOver();
@@ -551,17 +567,20 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             btnTopProfileAvatar.setVisibility(View.GONE);
             tvAppTitle.setText(gameMode == MODE_PC_VS_PLAYER ? "vs Computer" : "2-Player Match");
             chessBoardView.invalidate();
+            stopCrownAnimation();
         } else if (screen == SCREEN_LEADERBOARD) {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
             btnTopProfileAvatar.setVisibility(View.GONE);
             tvAppTitle.setText("Leaderboard");
             loadLeaderboard(false);
+            stopCrownAnimation();
         } else {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
             btnTopProfileAvatar.setVisibility(View.GONE);
             tvAppTitle.setText("Settings");
+            stopCrownAnimation();
         }
     }
 
@@ -1215,10 +1234,87 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (currentScreen == SCREEN_HOME) {
+            startCrownAnimation();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopCrownAnimation();
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
+        stopCrownAnimation();
         soundManager.release();
         aiExecutor.shutdownNow();
+    }
+
+    // ==========================================
+    // Crown Subtle Left-Right Animation (Home Screen)
+    // ==========================================
+
+    private void startCrownAnimation() {
+        stopCrownAnimation();
+        if (currentScreen == SCREEN_HOME && ivBrandIcon != null) {
+            crownHandler.postDelayed(crownAnimationRunnable, 5000);
+        }
+    }
+
+    private void stopCrownAnimation() {
+        crownHandler.removeCallbacks(crownAnimationRunnable);
+        if (crownAnimation != null) {
+            crownAnimation.cancel();
+            crownAnimation = null;
+        }
+        if (ivBrandIcon != null) {
+            ivBrandIcon.setRotation(0f);
+            ivBrandIcon.setTranslationX(0f);
+        }
+    }
+
+    private void triggerCrownWiggle() {
+        if (ivBrandIcon == null || ivBrandIcon.getVisibility() != View.VISIBLE || currentScreen != SCREEN_HOME) {
+            return;
+        }
+
+        if (crownAnimation != null && crownAnimation.isRunning()) {
+            crownAnimation.cancel();
+        }
+
+        float width = ivBrandIcon.getWidth();
+        float height = ivBrandIcon.getHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        // Set pivot to bottom center so the crown tilts smoothly like a royal headpiece
+        ivBrandIcon.setPivotX(width / 2f);
+        ivBrandIcon.setPivotY(height);
+
+        float density = getResources().getDisplayMetrics().density;
+        float shift = 2.5f * density; // ~2.5dp gentle sway
+
+        // Subtle left-right rotation sway
+        ObjectAnimator rotateAnim = ObjectAnimator.ofFloat(ivBrandIcon, "rotation",
+                0f, -7f, 6f, -4f, 3f, -1f, 0f);
+        rotateAnim.setDuration(750);
+        rotateAnim.setInterpolator(new AccelerateDecelerateInterpolator());
+
+        // Subtle left-right horizontal shift
+        ObjectAnimator transXAnim = ObjectAnimator.ofFloat(ivBrandIcon, "translationX",
+                0f, -shift, shift, -shift * 0.5f, shift * 0.5f, 0f);
+        transXAnim.setDuration(750);
+        transXAnim.setInterpolator(new AccelerateDecelerateInterpolator());
+
+        crownAnimation = new AnimatorSet();
+        crownAnimation.playTogether(rotateAnim, transXAnim);
+        crownAnimation.start();
     }
 
     // ==========================================
