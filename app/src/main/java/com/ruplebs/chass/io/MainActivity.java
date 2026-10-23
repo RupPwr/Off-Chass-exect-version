@@ -77,26 +77,26 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private ImageButton btnTopBack;
     private ImageView ivBrandIcon;
     private TextView tvAppTitle;
-    private ImageButton btnNavHome;
-    private ImageButton btnNavGame;
-    private ImageButton btnNavLeaderboard;
-    private ImageButton btnNavSettings;
+    private FrameLayout btnTopProfileAvatar;
     private ImageButton btnTopSound;
+
+    // Bottom Navigation Bar Views
+    private LinearLayout bottomNavigationBar;
+    private LinearLayout btnBottomPlay;
+    private ImageView ivBottomPlayIcon;
+    private TextView tvBottomPlayLabel;
+    private LinearLayout btnBottomLeaderboard;
+    private ImageView ivBottomLeaderboardIcon;
+    private TextView tvBottomLeaderboardLabel;
+    private LinearLayout btnBottomSettings;
+    private ImageView ivBottomSettingsIcon;
+    private TextView tvBottomSettingsLabel;
 
     // Screen Layout Containers
     private ScrollView layoutHomeScreen;
     private ScrollView layoutGameScreen;
     private ScrollView layoutSettingsScreen;
     private FrameLayout layoutLeaderboardScreen;
-
-    // Profile & Account Views (Home Screen)
-    private LinearLayout cardPlayerProfile;
-    private ImageView ivProfileAvatar;
-    private TextView tvProfileName;
-    private ImageView ivProfileVerified;
-    private TextView tvProfileScore;
-    private TextView btnProfileLogout;
-    private LinearLayout layoutGoogleLinkBanner;
 
     // Leaderboard Views
     private TextView tvLeaderboardSeasonTitle;
@@ -116,16 +116,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private LeaderboardAdapter leaderboardAdapter;
 
     // Home Screen Views
+    private TextView tvHomeGreeting;
+    private TextView tvHomeUserStatus;
     private LinearLayout homeActiveMatchPanel;
     private TextView tvHomeActiveDetail;
     private MaterialButton btnHomeResumeMatch;
-    private RadioGroup rgHomeSide;
-    private RadioButton rbHomeWhite;
-    private RadioButton rbHomeBlack;
-    private TextView tvHomeEloLabel;
-    private SeekBar sliderHomeElo;
-    private MaterialButton btnHomeStartAi;
-    private MaterialButton btnHomeStartTwoPlayer;
+    private LinearLayout cardModeAi;
+    private TextView tvHomeAiSubtitle;
+    private LinearLayout cardModePassAndPlay;
     private TextView tvStatPlayed;
     private TextView tvStatWins;
     private TextView tvStatLosses;
@@ -223,26 +221,26 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnTopBack = findViewById(R.id.btnTopBack);
         ivBrandIcon = findViewById(R.id.ivBrandIcon);
         tvAppTitle = findViewById(R.id.tvAppTitle);
-        btnNavHome = findViewById(R.id.btnNavHome);
-        btnNavGame = findViewById(R.id.btnNavGame);
-        btnNavLeaderboard = findViewById(R.id.btnNavLeaderboard);
-        btnNavSettings = findViewById(R.id.btnNavSettings);
+        btnTopProfileAvatar = findViewById(R.id.btnTopProfileAvatar);
         btnTopSound = findViewById(R.id.btnTopSound);
+
+        // Bottom Navigation Bar
+        bottomNavigationBar = findViewById(R.id.bottomNavigationBar);
+        btnBottomPlay = findViewById(R.id.btnBottomPlay);
+        ivBottomPlayIcon = findViewById(R.id.ivBottomPlayIcon);
+        tvBottomPlayLabel = findViewById(R.id.tvBottomPlayLabel);
+        btnBottomLeaderboard = findViewById(R.id.btnBottomLeaderboard);
+        ivBottomLeaderboardIcon = findViewById(R.id.ivBottomLeaderboardIcon);
+        tvBottomLeaderboardLabel = findViewById(R.id.tvBottomLeaderboardLabel);
+        btnBottomSettings = findViewById(R.id.btnBottomSettings);
+        ivBottomSettingsIcon = findViewById(R.id.ivBottomSettingsIcon);
+        tvBottomSettingsLabel = findViewById(R.id.tvBottomSettingsLabel);
 
         // Screen Layouts
         layoutHomeScreen = findViewById(R.id.layoutHomeScreen);
         layoutGameScreen = findViewById(R.id.layoutGameScreen);
         layoutSettingsScreen = findViewById(R.id.layoutSettingsScreen);
         layoutLeaderboardScreen = findViewById(R.id.layoutLeaderboardScreen);
-
-        // Profile Views (Home Screen)
-        cardPlayerProfile = findViewById(R.id.cardPlayerProfile);
-        ivProfileAvatar = findViewById(R.id.ivProfileAvatar);
-        tvProfileName = findViewById(R.id.tvProfileName);
-        ivProfileVerified = findViewById(R.id.ivProfileVerified);
-        tvProfileScore = findViewById(R.id.tvProfileScore);
-        btnProfileLogout = findViewById(R.id.btnProfileLogout);
-        layoutGoogleLinkBanner = findViewById(R.id.layoutGoogleLinkBanner);
 
         // Leaderboard Views
         tvLeaderboardSeasonTitle = findViewById(R.id.tvLeaderboardSeasonTitle);
@@ -265,16 +263,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         rvLeaderboard.setAdapter(leaderboardAdapter);
 
         // Home Screen Views
+        tvHomeGreeting = findViewById(R.id.tvHomeGreeting);
+        tvHomeUserStatus = findViewById(R.id.tvHomeUserStatus);
         homeActiveMatchPanel = findViewById(R.id.homeActiveMatchPanel);
         tvHomeActiveDetail = findViewById(R.id.tvHomeActiveDetail);
         btnHomeResumeMatch = findViewById(R.id.btnHomeResumeMatch);
-        rgHomeSide = findViewById(R.id.rgHomeSide);
-        rbHomeWhite = findViewById(R.id.rbHomeWhite);
-        rbHomeBlack = findViewById(R.id.rbHomeBlack);
-        tvHomeEloLabel = findViewById(R.id.tvHomeEloLabel);
-        sliderHomeElo = findViewById(R.id.sliderHomeElo);
-        btnHomeStartAi = findViewById(R.id.btnHomeStartAi);
-        btnHomeStartTwoPlayer = findViewById(R.id.btnHomeStartTwoPlayer);
+        cardModeAi = findViewById(R.id.cardModeAi);
+        tvHomeAiSubtitle = findViewById(R.id.tvHomeAiSubtitle);
+        cardModePassAndPlay = findViewById(R.id.cardModePassAndPlay);
         tvStatPlayed = findViewById(R.id.tvStatPlayed);
         tvStatWins = findViewById(R.id.tvStatWins);
         tvStatLosses = findViewById(R.id.tvStatLosses);
@@ -326,50 +322,25 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private void setupListeners() {
         // Top Bar Navigation
         btnTopBack.setOnClickListener(v -> showScreen(SCREEN_HOME));
-        btnNavHome.setOnClickListener(v -> showScreen(SCREEN_HOME));
-        btnNavGame.setOnClickListener(v -> showScreen(SCREEN_GAME));
-        btnNavLeaderboard.setOnClickListener(v -> showScreen(SCREEN_LEADERBOARD));
-        btnNavSettings.setOnClickListener(v -> showScreen(SCREEN_SETTINGS));
-
+        btnTopProfileAvatar.setOnClickListener(v -> showProfileDialog());
         btnTopSound.setOnClickListener(v -> toggleSound());
 
-        // Profile & Google Account Linking Listeners
-        layoutGoogleLinkBanner.setOnClickListener(v -> startGoogleSignIn());
-        btnProfileLogout.setOnClickListener(v -> showLogoutDialog());
+        // Bottom Navigation Bar
+        btnBottomPlay.setOnClickListener(v -> showScreen(SCREEN_HOME));
+        btnBottomLeaderboard.setOnClickListener(v -> showScreen(SCREEN_LEADERBOARD));
+        btnBottomSettings.setOnClickListener(v -> showScreen(SCREEN_SETTINGS));
 
         // Leaderboard Controls
         btnRefreshLeaderboard.setOnClickListener(v -> loadLeaderboard(true));
         btnRetryLeaderboard.setOnClickListener(v -> loadLeaderboard(true));
 
-        // Home Screen Controls
-        sliderHomeElo.setProgress(engineElo);
-        tvHomeEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
-        sliderHomeElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                engineElo = Math.max(50, progress);
-                tvHomeEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
-                tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
-                sliderSettingsElo.setProgress(engineElo);
-                if (fromUser) {
-                    savePrefInt(KEY_ELO, engineElo);
-                }
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        btnHomeStartAi.setOnClickListener(v -> {
-            ChessGame.Side side = rbHomeWhite.isChecked() ? ChessGame.Side.WHITE : ChessGame.Side.BLACK;
-            startNewGame(MODE_PC_VS_PLAYER, side, engineElo, true);
-            showScreen(SCREEN_GAME);
-        });
-
-        btnHomeStartTwoPlayer.setOnClickListener(v -> {
+        // Home Screen Game Mode Cards
+        updateHomeAiSubtitle();
+        cardModeAi.setOnClickListener(v -> showAiSetupDialog());
+        cardModePassAndPlay.setOnClickListener(v -> {
             startNewGame(MODE_TWO_PLAYER, ChessGame.Side.WHITE, engineElo, true);
             showScreen(SCREEN_GAME);
         });
-
         btnHomeResumeMatch.setOnClickListener(v -> showScreen(SCREEN_GAME));
 
         // Game Screen Controls
@@ -389,8 +360,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 engineElo = Math.max(50, progress);
                 tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
-                tvHomeEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
-                sliderHomeElo.setProgress(engineElo);
+                updateHomeAiSubtitle();
                 if (fromUser) {
                     savePrefInt(KEY_ELO, engineElo);
                 }
@@ -422,7 +392,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     /**
-     * Centralized Screen Switching with Common Top Bar updates
+     * Centralized Screen Switching with Common Top Bar and Bottom Nav updates
      */
     public void showScreen(int screen) {
         this.currentScreen = screen;
@@ -432,20 +402,27 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         layoutSettingsScreen.setVisibility(screen == SCREEN_SETTINGS ? View.VISIBLE : View.GONE);
         layoutLeaderboardScreen.setVisibility(screen == SCREEN_LEADERBOARD ? View.VISIBLE : View.GONE);
 
-        // Update Top Bar Navigation States
+        // Bottom Navigation Bar: auto-hide on Game Screen
+        bottomNavigationBar.setVisibility(screen == SCREEN_GAME ? View.GONE : View.VISIBLE);
+
         int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
         int inactiveColor = ContextCompat.getColor(this, R.color.nav_inactive_tint);
 
-        btnNavHome.setColorFilter(screen == SCREEN_HOME ? activeColor : inactiveColor);
-        btnNavGame.setColorFilter(screen == SCREEN_GAME ? activeColor : inactiveColor);
-        btnNavLeaderboard.setColorFilter(screen == SCREEN_LEADERBOARD ? activeColor : inactiveColor);
-        btnNavSettings.setColorFilter(screen == SCREEN_SETTINGS ? activeColor : inactiveColor);
+        ivBottomPlayIcon.setColorFilter(screen == SCREEN_HOME ? activeColor : inactiveColor);
+        tvBottomPlayLabel.setTextColor(screen == SCREEN_HOME ? activeColor : inactiveColor);
 
-        // Show back button on sub-screens, show crown brand logo on home
+        ivBottomLeaderboardIcon.setColorFilter(screen == SCREEN_LEADERBOARD ? activeColor : inactiveColor);
+        tvBottomLeaderboardLabel.setTextColor(screen == SCREEN_LEADERBOARD ? activeColor : inactiveColor);
+
+        ivBottomSettingsIcon.setColorFilter(screen == SCREEN_SETTINGS ? activeColor : inactiveColor);
+        tvBottomSettingsLabel.setTextColor(screen == SCREEN_SETTINGS ? activeColor : inactiveColor);
+
+        // Top Bar Updates
         if (screen == SCREEN_HOME) {
             btnTopBack.setVisibility(View.GONE);
             ivBrandIcon.setVisibility(View.VISIBLE);
             tvAppTitle.setText("Off Chass");
+            btnTopProfileAvatar.setVisibility(View.VISIBLE);
 
             // Update Home Active Game Status
             boolean hasActiveGame = !game.getHistory().isEmpty() && !game.isGameOver();
@@ -455,21 +432,25 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 String turn = (game.sideToMove() == ChessGame.Side.WHITE) ? "White" : "Black";
                 tvHomeActiveDetail.setText("Move " + moves + " • " + turn + " to move");
             }
+            updateHomeAiSubtitle();
             refreshStatsUi();
             updateProfileUi(AuthManager.getInstance().getCurrentProfile());
         } else if (screen == SCREEN_GAME) {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
+            btnTopProfileAvatar.setVisibility(View.GONE);
             tvAppTitle.setText(gameMode == MODE_PC_VS_PLAYER ? "vs Computer" : "2-Player Match");
             chessBoardView.invalidate();
         } else if (screen == SCREEN_LEADERBOARD) {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
+            btnTopProfileAvatar.setVisibility(View.GONE);
             tvAppTitle.setText("Leaderboard");
             loadLeaderboard(false);
         } else {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
+            btnTopProfileAvatar.setVisibility(View.GONE);
             tvAppTitle.setText("Settings");
         }
     }
@@ -1057,8 +1038,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         engineElo = state.getInt("elo", 1400);
         boolean flipped = state.getBoolean("flipped", false);
         chessBoardView.setFlipped(flipped);
-        sliderHomeElo.setProgress(engineElo);
         sliderSettingsElo.setProgress(engineElo);
+        updateHomeAiSubtitle();
         updateUi();
     }
 
@@ -1115,18 +1096,117 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private void updateProfileUi(PlayerProfile profile) {
         if (profile == null) return;
 
-        tvProfileName.setText(profile.getDisplayName());
-        tvProfileScore.setText(profile.getCurrentSeasonScore() + " PTS • Season " + profile.getCurrentSeasonId());
-
-        boolean isGoogle = profile.isGoogleAccount();
-        ivProfileVerified.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
-        layoutGoogleLinkBanner.setVisibility(isGoogle ? View.GONE : View.VISIBLE);
-        btnProfileLogout.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+        if (tvHomeGreeting != null) {
+            tvHomeGreeting.setText("Welcome, " + profile.getDisplayName());
+        }
+        if (tvHomeUserStatus != null) {
+            String accType = profile.isGoogleAccount() ? "Google Account" : "Guest Account";
+            tvHomeUserStatus.setText(accType + " • " + profile.getCurrentSeasonScore() + " PTS");
+        }
 
         // Update sticky rank profile bar as well
-        tvStickyUserName.setText(profile.getDisplayName() + (isGoogle ? " (Google)" : " (Guest)"));
+        tvStickyUserName.setText(profile.getDisplayName() + (profile.isGoogleAccount() ? " (Google)" : " (Guest)"));
         tvStickyUserScore.setText(profile.getCurrentSeasonScore() + " PTS");
         tvStickyUserStatus.setText("Playing in Season " + profile.getCurrentSeasonId());
+    }
+
+    private void showProfileDialog() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_profile);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
+        TextView tvName = dialog.findViewById(R.id.tvProfileDialogName);
+        ImageView ivVerified = dialog.findViewById(R.id.ivProfileDialogVerified);
+        TextView tvScore = dialog.findViewById(R.id.tvProfileDialogScore);
+        LinearLayout layoutGoogle = dialog.findViewById(R.id.layoutProfileDialogGoogleLink);
+        MaterialButton btnLogout = dialog.findViewById(R.id.btnProfileDialogLogout);
+        TextView btnClose = dialog.findViewById(R.id.btnCloseProfileDialog);
+
+        if (profile != null) {
+            tvName.setText(profile.getDisplayName());
+            tvScore.setText(profile.getCurrentSeasonScore() + " PTS • Season " + profile.getCurrentSeasonId());
+            boolean isGoogle = profile.isGoogleAccount();
+            ivVerified.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+            layoutGoogle.setVisibility(isGoogle ? View.GONE : View.VISIBLE);
+            btnLogout.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+        }
+
+        layoutGoogle.setOnClickListener(v -> {
+            dialog.dismiss();
+            startGoogleSignIn();
+        });
+
+        btnLogout.setOnClickListener(v -> {
+            dialog.dismiss();
+            showLogoutDialog();
+        });
+
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+    }
+
+    private void showAiSetupDialog() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_ai_setup);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        RadioButton rbWhite = dialog.findViewById(R.id.rbAiDialogWhite);
+        RadioButton rbBlack = dialog.findViewById(R.id.rbAiDialogBlack);
+        if (humanSide == ChessGame.Side.WHITE) {
+            rbWhite.setChecked(true);
+        } else {
+            rbBlack.setChecked(true);
+        }
+
+        TextView tvEloLabel = dialog.findViewById(R.id.tvAiDialogEloLabel);
+        SeekBar sliderElo = dialog.findViewById(R.id.sliderAiDialogElo);
+        sliderElo.setProgress(engineElo);
+        tvEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+
+        sliderElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int elo = Math.max(50, progress);
+                tvEloLabel.setText(elo + " Elo — " + ChessEngine.getSkillTierName(elo));
+                if (fromUser) {
+                    engineElo = elo;
+                    savePrefInt(KEY_ELO, elo);
+                    tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+                    sliderSettingsElo.setProgress(engineElo);
+                    updateHomeAiSubtitle();
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        TextView btnClose = dialog.findViewById(R.id.btnCloseAiDialog);
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+
+        MaterialButton btnStart = dialog.findViewById(R.id.btnAiDialogStart);
+        btnStart.setOnClickListener(v -> {
+            ChessGame.Side side = rbWhite.isChecked() ? ChessGame.Side.WHITE : ChessGame.Side.BLACK;
+            humanSide = side;
+            int chosenElo = sliderElo.getProgress();
+            dialog.dismiss();
+            startNewGame(MODE_PC_VS_PLAYER, side, chosenElo, true);
+            showScreen(SCREEN_GAME);
+        });
+
+        dialog.show();
+    }
+
+    private void updateHomeAiSubtitle() {
+        if (tvHomeAiSubtitle != null) {
+            tvHomeAiSubtitle.setText(engineElo + " Elo • " + ChessEngine.getSkillTierName(engineElo));
+        }
     }
 
     private void loadLeaderboard(boolean forceRefresh) {
