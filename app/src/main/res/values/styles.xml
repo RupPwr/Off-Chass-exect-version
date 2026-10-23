@@ -8,5 +8,46 @@
         <item name="android:statusBarColor">@color/bg_dark</item>
         <item name="android:navigationBarColor">@color/bg_dark</item>
         <item name="android:windowLightStatusBar">false</item>
+
+        <!-- Consistent Shape Appearance definitions based on reference design -->
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.App.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.App.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.App.Large</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
+    </style>
+
+    <!-- Small Components (Buttons, Chips, TextInputs): 10dp -->
+    <style name="ShapeAppearance.App.Small" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerSize">@dimen/corner_radius_button</item>
+    </style>
+
+    <!-- Medium Components (Cards, Dialogs): 12dp -->
+    <style name="ShapeAppearance.App.Medium" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerSize">@dimen/corner_radius_card</item>
+    </style>
+
+    <!-- Large Components: 12dp -->
+    <style name="ShapeAppearance.App.Large" parent="ShapeAppearance.MaterialComponents.LargeComponent">
+        <item name="cornerSize">@dimen/corner_radius_card</item>
+    </style>
+
+    <!-- Consistent Material Alert Dialog Theme (Resign Dialog, etc.) -->
+    <style name="ThemeOverlay.App.MaterialAlertDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="shapeAppearance">@style/ShapeAppearance.App.Medium</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.App.Medium</item>
+        <item name="colorSurface">@color/surface_card</item>
+        <item name="android:background">@color/surface_card</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.App.DialogButton.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.App.DialogButton.Negative</item>
+    </style>
+
+    <style name="Widget.App.DialogButton.Positive" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/gold_accent</item>
+        <item name="rippleColor">#33D97757</item>
+    </style>
+
+    <style name="Widget.App.DialogButton.Negative" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="rippleColor">#2097958D</item>
     </style>
 </resources>

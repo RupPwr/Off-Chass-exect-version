@@ -56,7 +56,7 @@
             android:textAllCaps="false"
             android:textColor="@color/white"
             android:textStyle="bold"
-            app:cornerRadius="10dp" />
+            app:cornerRadius="@dimen/corner_radius_button" />
     </LinearLayout>
 
 </LinearLayout>

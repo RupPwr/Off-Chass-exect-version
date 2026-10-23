@@ -127,7 +127,7 @@
         android:textAllCaps="false"
         android:textColor="@color/bg_dark"
         android:textSize="15sp"
-        app:cornerRadius="12dp"
+        app:cornerRadius="@dimen/corner_radius_button"
         app:icon="@drawable/ic_play_arrow"
         app:iconTint="@color/bg_dark" />
 

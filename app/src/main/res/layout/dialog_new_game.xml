@@ -173,7 +173,7 @@
             android:textAllCaps="false"
             android:textColor="@color/bg_dark"
             android:textStyle="bold"
-            app:cornerRadius="10dp" />
+            app:cornerRadius="@dimen/corner_radius_button" />
     </LinearLayout>
 
 </LinearLayout>

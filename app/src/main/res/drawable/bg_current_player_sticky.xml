@@ -5,6 +5,6 @@
         android:width="1.5dp"
         android:color="@color/gold_accent" />
     <corners
-        android:topLeftRadius="16dp"
-        android:topRightRadius="16dp" />
+        android:topLeftRadius="@dimen/corner_radius_card"
+        android:topRightRadius="@dimen/corner_radius_card" />
 </shape>

@@ -64,7 +64,7 @@
             android:text="Review Board"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
-            app:cornerRadius="12dp"
+            app:cornerRadius="@dimen/corner_radius_button"
             app:strokeColor="@color/surface_card_border"
             app:strokeWidth="1dp" />
 
@@ -78,7 +78,7 @@
             android:text="New Game"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
-            app:cornerRadius="12dp" />
+            app:cornerRadius="@dimen/corner_radius_button" />
     </LinearLayout>
 
 </LinearLayout>

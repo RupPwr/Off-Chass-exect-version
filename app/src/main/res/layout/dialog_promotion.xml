@@ -45,7 +45,7 @@
             android:textColor="@color/gold_accent"
             android:textSize="14sp"
             android:textStyle="bold"
-            app:cornerRadius="10dp"
+            app:cornerRadius="@dimen/corner_radius_button"
             app:strokeColor="@color/gold_accent"
             app:strokeWidth="1dp" />
 
@@ -60,7 +60,7 @@
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="14sp"
-            app:cornerRadius="10dp"
+            app:cornerRadius="@dimen/corner_radius_button"
             app:strokeColor="@color/surface_card_border"
             app:strokeWidth="1dp" />
 
@@ -75,7 +75,7 @@
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="14sp"
-            app:cornerRadius="10dp"
+            app:cornerRadius="@dimen/corner_radius_button"
             app:strokeColor="@color/surface_card_border"
             app:strokeWidth="1dp" />
 
@@ -90,7 +90,7 @@
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="14sp"
-            app:cornerRadius="10dp"
+            app:cornerRadius="@dimen/corner_radius_button"
             app:strokeColor="@color/surface_card_border"
             app:strokeWidth="1dp" />
     </LinearLayout>
