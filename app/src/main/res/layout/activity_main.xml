@@ -489,336 +489,328 @@
             android:paddingBottom="10dp"
             android:visibility="gone">
 
-            <!-- 1. TOP OPPONENT / PLAYER 2 CARD (Symmetrical design) -->
+            <!-- 1. TOP PGN MOVE NOTATION BAR + CIRCULAR NEW BUTTON -->
             <LinearLayout
-                android:id="@+id/cardTopPlayer"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginBottom="6dp"
-                android:background="@drawable/bg_player_card_inactive"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp">
-
-                <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_avatar_circle">
-
-                    <ImageView
-                        android:id="@+id/ivTopAvatar"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="Opponent Avatar"
-                        android:src="@drawable/ic_robot"
-                        app:tint="@color/gold_accent" />
-                </FrameLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/tvTopName"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-bold"
-                        android:maxLines="1"
-                        android:text="Computer"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        android:id="@+id/tvTopCaptured"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="monospace"
-                        android:maxLines="1"
-                        android:text=""
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvTopDiff"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:fontFamily="sans-serif-black"
-                    android:text=""
-                    android:textColor="@color/gold_accent"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvTopStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_chip"
-                    android:fontFamily="sans-serif-bold"
-                    android:paddingStart="8dp"
-                    android:paddingTop="3dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="3dp"
-                    android:text="Thinking..."
-                    android:textColor="@color/gold_accent"
-                    android:textSize="11sp"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <!-- 2. CENTER SECTION: CHESS BOARD (Perfect Vertical Center) -->
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1">
-
-                <com.ruplebs.chass.io.ChessBoardView
-                    android:id="@+id/chessBoardView"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="center" />
-            </FrameLayout>
-
-            <!-- 3. BOTTOM PLAYER 1 / YOU CARD (100% Symmetrical to Player 2) -->
-            <LinearLayout
-                android:id="@+id/cardBottomPlayer"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="6dp"
-                android:background="@drawable/bg_player_card_active"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp">
-
-                <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_avatar_circle">
-
-                    <ImageView
-                        android:id="@+id/ivBottomAvatar"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="Your Avatar"
-                        android:src="@drawable/ic_person"
-                        app:tint="@color/gold_accent" />
-                </FrameLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/tvBottomName"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-bold"
-                        android:maxLines="1"
-                        android:text="You"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        android:id="@+id/tvBottomCaptured"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="monospace"
-                        android:maxLines="1"
-                        android:text=""
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvBottomDiff"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:fontFamily="sans-serif-black"
-                    android:text=""
-                    android:textColor="@color/gold_accent"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvTurnIndicator"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_chip"
-                    android:fontFamily="sans-serif-bold"
-                    android:paddingStart="8dp"
-                    android:paddingTop="3dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="3dp"
-                    android:text="To move"
-                    android:textColor="@color/green_accent"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <!-- 4. COMPACT PGN MOVE NOTATION STRIP -->
-            <LinearLayout
-                android:id="@+id/layoutMoveHistoryStrip"
-                android:layout_width="match_parent"
-                android:layout_height="32dp"
-                android:layout_marginBottom="8dp"
-                android:background="@drawable/bg_move_history_strip"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-bold"
-                    android:letterSpacing="0.08"
-                    android:text="PGN"
-                    android:textColor="@color/gold_accent"
-                    android:textSize="10sp" />
-
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="14dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@color/surface_card_border" />
-
-                <HorizontalScrollView
-                    android:id="@+id/hsvMoveHistory"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:fillViewport="true"
-                    android:scrollbars="none">
-
-                    <TextView
-                        android:id="@+id/tvMoveHistory"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:fontFamily="monospace"
-                        android:gravity="center_vertical"
-                        android:text="No moves played yet"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </HorizontalScrollView>
-            </LinearLayout>
-
-            <!-- 5. BOTTOM ACTION BUTTONS ROW (Equal size, balanced, non-distracting) -->
-            <LinearLayout
+                android:id="@+id/layoutTopGameBar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/layoutMoveHistoryStrip"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_move_history_strip"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-bold"
+                        android:letterSpacing="0.08"
+                        android:text="PGN"
+                        android:textColor="@color/gold_accent"
+                        android:textSize="10sp" />
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="16dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@color/surface_card_border" />
+
+                    <HorizontalScrollView
+                        android:id="@+id/hsvMoveHistory"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:fillViewport="true"
+                        android:scrollbars="none">
+
+                        <TextView
+                            android:id="@+id/tvMoveHistory"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:fontFamily="monospace"
+                            android:gravity="center_vertical"
+                            android:text="No moves played yet"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </HorizontalScrollView>
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnNewGame"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginEnd="3dp"
-                    android:layout_weight="1"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:backgroundTint="@color/surface_card"
-                    android:fontFamily="sans-serif-bold"
+                    android:contentDescription="New Game"
+                    android:insetLeft="0dp"
                     android:insetTop="0dp"
+                    android:insetRight="0dp"
                     android:insetBottom="0dp"
                     android:padding="0dp"
-                    android:text="New"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    app:cornerRadius="@dimen/corner_radius_button"
+                    app:cornerRadius="20dp"
                     app:icon="@drawable/ic_restart"
                     app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
+                    app:iconPadding="0dp"
+                    app:iconSize="20dp"
                     app:iconTint="@color/gold_accent"
-                    app:strokeColor="@color/surface_card_border"
-                    app:strokeWidth="1dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnUndo"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="3dp"
-                    android:layout_marginEnd="3dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:fontFamily="sans-serif-bold"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="0dp"
-                    android:text="Undo"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    app:cornerRadius="@dimen/corner_radius_button"
-                    app:icon="@drawable/ic_undo"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/text_primary"
-                    app:strokeColor="@color/surface_card_border"
-                    app:strokeWidth="1dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnFlip"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="3dp"
-                    android:layout_marginEnd="3dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:fontFamily="sans-serif-bold"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="0dp"
-                    android:text="Flip"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    app:cornerRadius="@dimen/corner_radius_button"
-                    app:icon="@drawable/ic_flip"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/text_primary"
-                    app:strokeColor="@color/surface_card_border"
-                    app:strokeWidth="1dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnResign"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="3dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/surface_card"
-                    android:fontFamily="sans-serif-bold"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="0dp"
-                    android:text="Resign"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    app:cornerRadius="@dimen/corner_radius_button"
-                    app:icon="@drawable/ic_flag"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/red_accent"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
                     app:strokeColor="@color/surface_card_border"
                     app:strokeWidth="1dp" />
             </LinearLayout>
+
+            <!-- FLEXIBLE SPACER (Vertically centers board unit on tall screens) -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- 2. CENTER SECTION: COMPACT GAMEPLAY UNIT (Board + Player Cards) -->
+            <LinearLayout
+                android:id="@+id/layoutBoardUnit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Player 2 / Opponent Card -->
+                <LinearLayout
+                    android:id="@+id/cardTopPlayer"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/bg_player_card_inactive"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
+
+                    <FrameLayout
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/bg_avatar_circle">
+
+                        <ImageView
+                            android:id="@+id/ivTopAvatar"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Opponent Avatar"
+                            android:src="@drawable/ic_robot"
+                            app:tint="@color/gold_accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvTopName"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-bold"
+                            android:maxLines="1"
+                            android:text="Computer"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvTopCaptured"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="monospace"
+                            android:maxLines="1"
+                            android:text=""
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvTopDiff"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:fontFamily="sans-serif-black"
+                        android:text=""
+                        android:textColor="@color/gold_accent"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvTopStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_chip"
+                        android:fontFamily="sans-serif-bold"
+                        android:paddingStart="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="3dp"
+                        android:text="Thinking..."
+                        android:textColor="@color/gold_accent"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- Chess Board -->
+                <com.ruplebs.chass.io.ChessBoardView
+                    android:id="@+id/chessBoardView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal" />
+
+                <!-- Player 1 / You Card -->
+                <LinearLayout
+                    android:id="@+id/cardBottomPlayer"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_player_card_active"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
+
+                    <FrameLayout
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/bg_avatar_circle">
+
+                        <ImageView
+                            android:id="@+id/ivBottomAvatar"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Your Avatar"
+                            android:src="@drawable/ic_person"
+                            app:tint="@color/gold_accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvBottomName"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-bold"
+                            android:maxLines="1"
+                            android:text="You"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvBottomCaptured"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="monospace"
+                            android:maxLines="1"
+                            android:text=""
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvBottomDiff"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:fontFamily="sans-serif-black"
+                        android:text=""
+                        android:textColor="@color/gold_accent"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvTurnIndicator"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_chip"
+                        android:fontFamily="sans-serif-bold"
+                        android:paddingStart="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="3dp"
+                        android:text="To move"
+                        android:textColor="@color/green_accent"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- 3. ACTION BUTTONS: Undo & Flip circular buttons directly below Player 1 Card on Right Side -->
+                <LinearLayout
+                    android:id="@+id/layoutGameActions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="end|center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnUndo"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="10dp"
+                        android:backgroundTint="@color/surface_card"
+                        android:contentDescription="Undo"
+                        android:insetLeft="0dp"
+                        android:insetTop="0dp"
+                        android:insetRight="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        app:cornerRadius="20dp"
+                        app:icon="@drawable/ic_undo"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconSize="20dp"
+                        app:iconTint="@color/text_primary"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
+                        app:strokeColor="@color/surface_card_border"
+                        app:strokeWidth="1dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFlip"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:backgroundTint="@color/surface_card"
+                        android:contentDescription="Flip Board"
+                        android:insetLeft="0dp"
+                        android:insetTop="0dp"
+                        android:insetRight="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        app:cornerRadius="20dp"
+                        app:icon="@drawable/ic_flip"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconSize="20dp"
+                        app:iconTint="@color/text_primary"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
+                        app:strokeColor="@color/surface_card_border"
+                        app:strokeWidth="1dp" />
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- FLEXIBLE SPACER (Balances vertical centering) -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
         </LinearLayout>
 

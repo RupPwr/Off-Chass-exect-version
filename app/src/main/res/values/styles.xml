@@ -21,6 +21,11 @@
         <item name="cornerSize">@dimen/corner_radius_button</item>
     </style>
 
+    <!-- Circular Components (Round Action Buttons): 50% -->
+    <style name="ShapeAppearance.App.Circle" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerSize">50%</item>
+    </style>
+
     <!-- Medium Components (Cards, Dialogs): 12dp -->
     <style name="ShapeAppearance.App.Medium" parent="ShapeAppearance.MaterialComponents.MediumComponent">
         <item name="cornerSize">@dimen/corner_radius_card</item>
