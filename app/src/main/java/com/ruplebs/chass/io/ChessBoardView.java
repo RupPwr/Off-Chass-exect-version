@@ -116,7 +116,7 @@ public final class ChessBoardView extends View {
         pieceDrawables.put('p', ContextCompat.getDrawable(c, R.drawable.ola2_bp));
         pieceDrawables.put('N', ContextCompat.getDrawable(c, R.drawable.ola2_wn));
         pieceDrawables.put('n', ContextCompat.getDrawable(c, R.drawable.ola2_bn));
-        pieceDrawables.put('B', ContextCompat.getDrawable(c, R.drawable.piece_bishop_white));
+        pieceDrawables.put('B', ContextCompat.getDrawable(c, R.drawable.ola2_wb));
         pieceDrawables.put('b', ContextCompat.getDrawable(c, R.drawable.ola2_bb));
         pieceDrawables.put('R', ContextCompat.getDrawable(c, R.drawable.ola2_wr));
         pieceDrawables.put('r', ContextCompat.getDrawable(c, R.drawable.ola2_br));
