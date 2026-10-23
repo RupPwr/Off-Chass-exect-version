@@ -59,10 +59,10 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
         // Rank badge styling
         if (rank == 1) {
             holder.tvRank.setBackgroundResource(R.drawable.bg_rank_gold);
-            holder.tvRank.setTextColor(Color.parseColor("#0F172A"));
+            holder.tvRank.setTextColor(Color.parseColor("#151515"));
         } else if (rank == 2) {
             holder.tvRank.setBackgroundResource(R.drawable.bg_rank_silver);
-            holder.tvRank.setTextColor(Color.parseColor("#0F172A"));
+            holder.tvRank.setTextColor(Color.parseColor("#151515"));
         } else if (rank == 3) {
             holder.tvRank.setBackgroundResource(R.drawable.bg_rank_bronze);
             holder.tvRank.setTextColor(Color.WHITE);
@@ -74,7 +74,7 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
         // Highlight current user
         boolean isCurrentUser = !mCurrentUid.isEmpty() && mCurrentUid.equals(player.getUid());
         if (isCurrentUser) {
-            holder.itemView.setBackgroundColor(Color.parseColor("#1E2D4A"));
+            holder.itemView.setBackgroundColor(ContextCompat.getColor(context, R.color.surface_elevated));
         } else {
             holder.itemView.setBackgroundResource(R.drawable.bg_card_rounded);
         }
