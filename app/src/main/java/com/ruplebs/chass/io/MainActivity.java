@@ -100,13 +100,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     // Crown icon animation on Home Screen
+    private static final long CROWN_ANIMATION_INTERVAL_MS = 3000L;
     private AnimatorSet crownAnimation;
     private final Handler crownHandler = new Handler(Looper.getMainLooper());
     private final Runnable crownAnimationRunnable = new Runnable() {
         @Override
         public void run() {
             triggerCrownWiggle();
-            crownHandler.postDelayed(this, 5000);
+            crownHandler.postDelayed(this, CROWN_ANIMATION_INTERVAL_MS);
         }
     };
 
@@ -1262,7 +1263,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private void startCrownAnimation() {
         stopCrownAnimation();
         if (currentScreen == SCREEN_HOME && ivBrandIcon != null) {
-            crownHandler.postDelayed(crownAnimationRunnable, 5000);
+            crownHandler.postDelayed(crownAnimationRunnable, CROWN_ANIMATION_INTERVAL_MS);
         }
     }
 
