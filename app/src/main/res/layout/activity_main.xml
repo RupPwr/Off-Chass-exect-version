@@ -1813,7 +1813,7 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:contentDescription="Play"
-                android:src="@drawable/ic_chess"
+                android:src="@drawable/ic_pawn"
                 app:tint="@color/gold_accent" />
 
             <TextView
