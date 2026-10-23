@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Players collection: Stores user rating, match record, and seasonal scores
+    match /players/{uid} {
+      // Anyone can read player profiles for the Top 100 leaderboard
+      allow read: if true;
+      
+      // Players can only create their own profile with validated initial data
+      allow create: if request.auth != null 
+                    && request.auth.uid == uid
+                    && request.resource.data.uid == uid
+                    && request.resource.data.accountType in ['guest', 'google']
+                    && request.resource.data.displayName is string
+                    && request.resource.data.displayName.size() >= 1
+                    && request.resource.data.displayName.size() <= 50
+                    && request.resource.data.currentSeasonScore is number
+                    && request.resource.data.currentSeasonScore >= 100
+                    && request.resource.data.currentSeasonScore <= 9999
+                    && request.resource.data.totalWins is number
+                    && request.resource.data.totalWins >= 0
+                    && request.resource.data.totalLosses is number
+                    && request.resource.data.totalLosses >= 0
+                    && request.resource.data.totalDraws is number
+                    && request.resource.data.totalDraws >= 0;
+      
+      // Players can only update their own profile with validated constraints
+      allow update: if request.auth != null 
+                    && request.auth.uid == uid
+                    && request.resource.data.uid == uid
+                    && request.resource.data.accountType in ['guest', 'google']
+                    && request.resource.data.displayName is string
+                    && request.resource.data.displayName.size() >= 1
+                    && request.resource.data.displayName.size() <= 50
+                    && request.resource.data.currentSeasonScore is number
+                    && request.resource.data.currentSeasonScore >= 100
+                    && request.resource.data.currentSeasonScore <= 9999
+                    && request.resource.data.totalWins is number
+                    && request.resource.data.totalWins >= 0
+                    && request.resource.data.totalLosses is number
+                    && request.resource.data.totalLosses >= 0
+                    && request.resource.data.totalDraws is number
+                    && request.resource.data.totalDraws >= 0
+                    // Protect createdAt from being altered after initial creation
+                    && request.resource.data.createdAt == resource.data.createdAt;
+                    
+      // Prevent arbitrary profile deletion
+      allow delete: if false;
+    }
+  }
+}

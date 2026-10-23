@@ -1,0 +1,193 @@
+package com.ruplebs.chass.io;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Unit tests for PlayerProfile model: validation, serialization, edge cases.
+ */
+public class PlayerProfileTest {
+
+    @Test
+    public void testDefaultConstructor() {
+        PlayerProfile p = new PlayerProfile();
+        assertEquals("", p.getUid());
+        assertEquals("Guest", p.getDisplayName());
+        assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, p.getAccountType());
+        assertEquals(1200L, p.getCurrentSeasonScore());
+        assertEquals(0, p.getTotalWins());
+        assertEquals(0, p.getTotalLosses());
+        assertEquals(0, p.getTotalDraws());
+        assertNotNull(p.getCurrentSeasonId());
+        assertTrue(p.getCreatedAt() > 0);
+    }
+
+    @Test
+    public void testParameterizedConstructor() {
+        PlayerProfile p = new PlayerProfile("uid123", "TestPlayer", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        assertEquals("uid123", p.getUid());
+        assertEquals("TestPlayer", p.getDisplayName());
+        assertEquals(PlayerProfile.ACCOUNT_TYPE_GOOGLE, p.getAccountType());
+        assertTrue(p.isGoogleAccount());
+    }
+
+    @Test
+    public void testNullUidDefaultsToEmpty() {
+        PlayerProfile p = new PlayerProfile(null, "Name", PlayerProfile.ACCOUNT_TYPE_GUEST);
+        assertEquals("", p.getUid());
+    }
+
+    @Test
+    public void testNullDisplayNameDefaultsToGuest() {
+        PlayerProfile p = new PlayerProfile("uid", null, PlayerProfile.ACCOUNT_TYPE_GUEST);
+        assertEquals("Guest", p.getDisplayName());
+    }
+
+    @Test
+    public void testEmptyDisplayNameDefaultsToGuest() {
+        PlayerProfile p = new PlayerProfile("uid", "   ", PlayerProfile.ACCOUNT_TYPE_GUEST);
+        assertEquals("Guest", p.getDisplayName());
+    }
+
+    @Test
+    public void testDisplayNameTruncatedAt50Chars() {
+        String longName = "A".repeat(100);
+        PlayerProfile p = new PlayerProfile("uid", longName, PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        assertEquals(50, p.getDisplayName().length());
+    }
+
+    @Test
+    public void testSetDisplayNameTruncatedAt50Chars() {
+        PlayerProfile p = new PlayerProfile();
+        p.setDisplayName("B".repeat(75));
+        assertEquals(50, p.getDisplayName().length());
+    }
+
+    @Test
+    public void testSetDisplayNameNull() {
+        PlayerProfile p = new PlayerProfile();
+        p.setDisplayName(null);
+        assertEquals("Guest", p.getDisplayName());
+    }
+
+    @Test
+    public void testNullAccountTypeDefaultsToGuest() {
+        PlayerProfile p = new PlayerProfile("uid", "Name", null);
+        assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, p.getAccountType());
+        assertFalse(p.isGoogleAccount());
+    }
+
+    @Test
+    public void testIsGoogleAccountCaseInsensitive() {
+        PlayerProfile p = new PlayerProfile();
+        p.setAccountType("GOOGLE");
+        assertTrue(p.isGoogleAccount());
+        p.setAccountType("Google");
+        assertTrue(p.isGoogleAccount());
+        p.setAccountType("guest");
+        assertFalse(p.isGoogleAccount());
+    }
+
+    @Test
+    public void testToMapContainsAllFields() {
+        PlayerProfile p = new PlayerProfile("uid1", "Player1", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        p.setCurrentSeasonScore(1500L);
+        p.setTotalWins(10);
+        p.setTotalLosses(5);
+        p.setTotalDraws(3);
+
+        Map<String, Object> map = p.toMap();
+        assertEquals("uid1", map.get("uid"));
+        assertEquals("Player1", map.get("displayName"));
+        assertEquals("google", map.get("accountType"));
+        assertEquals(1500L, map.get("currentSeasonScore"));
+        assertEquals(10, map.get("totalWins"));
+        assertEquals(5, map.get("totalLosses"));
+        assertEquals(3, map.get("totalDraws"));
+        assertNotNull(map.get("createdAt"));
+        assertNotNull(map.get("updatedAt"));
+        assertNotNull(map.get("currentSeasonId"));
+    }
+
+    @Test
+    public void testFromMapWithValidData() {
+        Map<String, Object> map = new HashMap<>();
+        map.put("uid", "uid1");
+        map.put("displayName", "TestUser");
+        map.put("accountType", "google");
+        map.put("createdAt", 1000L);
+        map.put("updatedAt", 2000L);
+        map.put("currentSeasonId", "2026-H2");
+        map.put("currentSeasonScore", 1800L);
+        map.put("totalWins", 15);
+        map.put("totalLosses", 8);
+        map.put("totalDraws", 4);
+
+        PlayerProfile p = PlayerProfile.fromMap("uid1", map);
+        assertEquals("uid1", p.getUid());
+        assertEquals("TestUser", p.getDisplayName());
+        assertEquals("google", p.getAccountType());
+        assertEquals(1000L, p.getCreatedAt());
+        assertEquals(2000L, p.getUpdatedAt());
+        assertEquals("2026-H2", p.getCurrentSeasonId());
+        assertEquals(1800L, p.getCurrentSeasonScore());
+        assertEquals(15, p.getTotalWins());
+        assertEquals(8, p.getTotalLosses());
+        assertEquals(4, p.getTotalDraws());
+    }
+
+    @Test
+    public void testFromMapWithNullMap() {
+        PlayerProfile p = PlayerProfile.fromMap("docId", null);
+        assertEquals("docId", p.getUid());
+        assertEquals("Guest", p.getDisplayName());
+        assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, p.getAccountType());
+    }
+
+    @Test
+    public void testFromMapWithMissingFields() {
+        Map<String, Object> map = new HashMap<>();
+        // No fields set — should use defaults
+        PlayerProfile p = PlayerProfile.fromMap("docId", map);
+        assertEquals("docId", p.getUid());
+        assertEquals("Guest", p.getDisplayName());
+        assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, p.getAccountType());
+        assertEquals(1200L, p.getCurrentSeasonScore());
+        assertEquals(0, p.getTotalWins());
+    }
+
+    @Test
+    public void testFromMapWithStringNumbers() {
+        Map<String, Object> map = new HashMap<>();
+        map.put("currentSeasonScore", "1500");
+        map.put("totalWins", "10");
+
+        PlayerProfile p = PlayerProfile.fromMap("uid", map);
+        assertEquals(1500L, p.getCurrentSeasonScore());
+        assertEquals(10, p.getTotalWins());
+    }
+
+    @Test
+    public void testRoundTripSerialization() {
+        PlayerProfile original = new PlayerProfile("uid-round", "RoundTrip", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        original.setCurrentSeasonScore(1750L);
+        original.setTotalWins(20);
+        original.setTotalLosses(10);
+        original.setTotalDraws(7);
+
+        Map<String, Object> map = original.toMap();
+        PlayerProfile restored = PlayerProfile.fromMap("uid-round", map);
+
+        assertEquals(original.getUid(), restored.getUid());
+        assertEquals(original.getDisplayName(), restored.getDisplayName());
+        assertEquals(original.getAccountType(), restored.getAccountType());
+        assertEquals(original.getCurrentSeasonScore(), restored.getCurrentSeasonScore());
+        assertEquals(original.getTotalWins(), restored.getTotalWins());
+        assertEquals(original.getTotalLosses(), restored.getTotalLosses());
+        assertEquals(original.getTotalDraws(), restored.getTotalDraws());
+        assertEquals(original.getCurrentSeasonId(), restored.getCurrentSeasonId());
+    }
+}

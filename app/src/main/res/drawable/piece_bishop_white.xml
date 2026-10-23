@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- ऊपर की गेंद -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M43.5,13 A6.5,6.5 0 1,1 56.5,13 A6.5,6.5 0 1,1 43.5,13 Z" />
+
+    <!-- मुख्य बॉडी (मिटर) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M50,19.5 C58,29 70,39 70,53 C70,60 67,64 64,68 L36,68 C33,64 30,60 30,53 C30,39 42,29 50,19.5 Z" />
+
+    <!-- तिरछा कट -->
+    <path
+        android:strokeColor="#000000"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,30 L68,50" />
+
+    <!-- कॉलर -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M34,68 H66 C69,68 69,75 66,75 H34 C31,75 31,68 34,68 Z" />
+
+    <!-- बेस का ऊपरी हिस्सा -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M38,75 H62 C62,81 66,84 72,86 V89 H28 V86 C34,84 38,81 38,75 Z" />
+
+    <!-- सबसे नीचे की प्लेट -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M20,89 H80 C83,89 83,95 80,95 H20 C17,95 17,89 20,89 Z" />
+</vector>

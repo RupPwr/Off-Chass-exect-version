@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1063255847337",
+    "project_id": "off-chass",
+    "storage_bucket": "off-chass.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1063255847337:android:83fede0f01e78b0a6b54b8",
+        "android_client_info": {
+          "package_name": "com.ruplebs.chass.io"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1063255847337-a1qpbag7cof0u3jgfccr0m7mtit3f8l5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ruplebs.chass.io",
+            "certificate_hash": "53e70935b33193046a8d6c4f779fa48d65b98a2e"
+          }
+        },
+        {
+          "client_id": "1063255847337-9n3mq7umvaj7lhal7ql9mo602edrfn12.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-xEA2ETamWRD59CMvwzzqxnyyUecaf88"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1063255847337-9n3mq7umvaj7lhal7ql9mo602edrfn12.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

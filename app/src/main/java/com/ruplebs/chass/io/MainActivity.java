@@ -1,0 +1,1218 @@
+package com.ruplebs.chass.io;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.View;
+import android.view.Window;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.content.Intent;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.google.firebase.auth.FirebaseUser;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends AppCompatActivity implements ChessBoardView.BoardListener {
+
+    public static final int MODE_PC_VS_PLAYER = 0;
+    public static final int MODE_TWO_PLAYER = 1;
+
+    public static final int SCREEN_HOME = 0;
+    public static final int SCREEN_GAME = 1;
+    public static final int SCREEN_SETTINGS = 2;
+    public static final int SCREEN_LEADERBOARD = 3;
+
+    private static final String PREFS_NAME = "chass_prefs";
+    private static final String KEY_SOUND = "sound_enabled";
+    private static final String KEY_HAPTIC = "haptic_enabled";
+    private static final String KEY_THEME = "board_theme";
+    private static final String KEY_ANIMATIONS = "animations_enabled";
+    private static final String KEY_ARROW = "arrow_enabled";
+    private static final String KEY_ELO = "engine_elo";
+    private static final String KEY_MODE = "game_mode";
+    private static final String KEY_STAT_PLAYED = "stat_played";
+    private static final String KEY_STAT_WINS = "stat_wins";
+    private static final String KEY_STAT_LOSSES = "stat_losses";
+    private static final String KEY_STAT_DRAWS = "stat_draws";
+
+    private ChessGame game;
+    private SoundManager soundManager;
+    private Vibrator vibrator;
+    private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private int currentScreen = SCREEN_HOME;
+    private int gameMode = MODE_PC_VS_PLAYER;
+    private ChessGame.Side humanSide = ChessGame.Side.WHITE;
+    private int engineElo = 1400;
+    private boolean hapticEnabled = true;
+
+    // Common Top Bar Views
+    private ImageButton btnTopBack;
+    private ImageView ivBrandIcon;
+    private TextView tvAppTitle;
+    private ImageButton btnNavHome;
+    private ImageButton btnNavGame;
+    private ImageButton btnNavLeaderboard;
+    private ImageButton btnNavSettings;
+    private ImageButton btnTopSound;
+
+    // Screen Layout Containers
+    private ScrollView layoutHomeScreen;
+    private ScrollView layoutGameScreen;
+    private ScrollView layoutSettingsScreen;
+    private FrameLayout layoutLeaderboardScreen;
+
+    // Profile & Account Views (Home Screen)
+    private LinearLayout cardPlayerProfile;
+    private ImageView ivProfileAvatar;
+    private TextView tvProfileName;
+    private ImageView ivProfileVerified;
+    private TextView tvProfileScore;
+    private TextView btnProfileLogout;
+    private LinearLayout layoutGoogleLinkBanner;
+
+    // Leaderboard Views
+    private TextView tvLeaderboardSeasonTitle;
+    private TextView tvLeaderboardCutoffNotice;
+    private ImageButton btnRefreshLeaderboard;
+    private RecyclerView rvLeaderboard;
+    private ProgressBar progressLeaderboard;
+    private LinearLayout layoutLeaderboardError;
+    private TextView tvLeaderboardError;
+    private MaterialButton btnRetryLeaderboard;
+    private LinearLayout layoutLeaderboardEmpty;
+    private LinearLayout layoutCurrentPlayerSticky;
+    private TextView tvStickyUserRank;
+    private TextView tvStickyUserName;
+    private TextView tvStickyUserStatus;
+    private TextView tvStickyUserScore;
+    private LeaderboardAdapter leaderboardAdapter;
+
+    // Home Screen Views
+    private LinearLayout homeActiveMatchPanel;
+    private TextView tvHomeActiveDetail;
+    private MaterialButton btnHomeResumeMatch;
+    private RadioGroup rgHomeSide;
+    private RadioButton rbHomeWhite;
+    private RadioButton rbHomeBlack;
+    private TextView tvHomeEloLabel;
+    private SeekBar sliderHomeElo;
+    private MaterialButton btnHomeStartAi;
+    private MaterialButton btnHomeStartTwoPlayer;
+    private TextView tvStatPlayed;
+    private TextView tvStatWins;
+    private TextView tvStatLosses;
+    private TextView tvStatDraws;
+
+    // Game Screen Views
+    private ChessBoardView chessBoardView;
+    private ImageView ivTopAvatar;
+    private TextView tvTopName;
+    private TextView tvTopCaptured;
+    private TextView tvTopDiff;
+    private TextView tvTopStatus;
+
+    private LinearLayout bannerMoveAlert;
+    private ImageView ivBannerIcon;
+    private TextView tvBannerText;
+
+    private ImageView ivBottomAvatar;
+    private TextView tvBottomName;
+    private TextView tvBottomCaptured;
+    private TextView tvBottomDiff;
+    private TextView tvTurnIndicator;
+
+    private TextView tvMoveHistory;
+    private MaterialButton btnNewGame;
+    private MaterialButton btnUndo;
+    private MaterialButton btnFlip;
+
+    // Settings Screen Views
+    private LinearLayout btnThemeGreen;
+    private LinearLayout btnThemeWalnut;
+    private LinearLayout btnThemeNavy;
+    private TextView tvLabelThemeGreen;
+    private TextView tvLabelThemeWalnut;
+    private TextView tvLabelThemeNavy;
+    private TextView tvSettingsEloLabel;
+    private SeekBar sliderSettingsElo;
+    private SwitchMaterial switchAnimations;
+    private SwitchMaterial switchArrow;
+    private SwitchMaterial switchSound;
+    private SwitchMaterial switchVibration;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        boolean soundEnabled = prefs.getBoolean(KEY_SOUND, true);
+        hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true);
+        int themeIdx = prefs.getInt(KEY_THEME, 0);
+        boolean animsEnabled = prefs.getBoolean(KEY_ANIMATIONS, true);
+        boolean arrowEnabled = prefs.getBoolean(KEY_ARROW, true);
+        engineElo = prefs.getInt(KEY_ELO, 1400);
+        gameMode = prefs.getInt(KEY_MODE, MODE_PC_VS_PLAYER);
+
+        soundManager = new SoundManager(this);
+        soundManager.setEnabled(soundEnabled);
+
+        try {
+            vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        } catch (Exception ignored) {}
+
+        game = new ChessGame();
+
+        initViews();
+        setupListeners();
+
+        // Apply saved visual preferences to ChessBoardView
+        chessBoardView.setThemeIndex(themeIdx);
+        chessBoardView.setAnimationsEnabled(animsEnabled);
+        chessBoardView.setShowTrajectoryArrow(arrowEnabled);
+
+        // Sync settings UI switches and theme selector
+        syncSettingsUi(themeIdx, animsEnabled, arrowEnabled, soundEnabled, hapticEnabled);
+
+        // Preload match stats
+        refreshStatsUi();
+
+        // Setup Firebase Authentication and Leaderboard
+        setupAuth();
+
+        if (savedInstanceState != null) {
+            restoreState(savedInstanceState);
+            showScreen(SCREEN_GAME);
+        } else {
+            // Initialize game state in background and present clean Home screen
+            startNewGame(gameMode, humanSide, engineElo, false);
+            showScreen(SCREEN_HOME);
+        }
+    }
+
+    private void initViews() {
+        // Common Top Bar
+        btnTopBack = findViewById(R.id.btnTopBack);
+        ivBrandIcon = findViewById(R.id.ivBrandIcon);
+        tvAppTitle = findViewById(R.id.tvAppTitle);
+        btnNavHome = findViewById(R.id.btnNavHome);
+        btnNavGame = findViewById(R.id.btnNavGame);
+        btnNavLeaderboard = findViewById(R.id.btnNavLeaderboard);
+        btnNavSettings = findViewById(R.id.btnNavSettings);
+        btnTopSound = findViewById(R.id.btnTopSound);
+
+        // Screen Layouts
+        layoutHomeScreen = findViewById(R.id.layoutHomeScreen);
+        layoutGameScreen = findViewById(R.id.layoutGameScreen);
+        layoutSettingsScreen = findViewById(R.id.layoutSettingsScreen);
+        layoutLeaderboardScreen = findViewById(R.id.layoutLeaderboardScreen);
+
+        // Profile Views (Home Screen)
+        cardPlayerProfile = findViewById(R.id.cardPlayerProfile);
+        ivProfileAvatar = findViewById(R.id.ivProfileAvatar);
+        tvProfileName = findViewById(R.id.tvProfileName);
+        ivProfileVerified = findViewById(R.id.ivProfileVerified);
+        tvProfileScore = findViewById(R.id.tvProfileScore);
+        btnProfileLogout = findViewById(R.id.btnProfileLogout);
+        layoutGoogleLinkBanner = findViewById(R.id.layoutGoogleLinkBanner);
+
+        // Leaderboard Views
+        tvLeaderboardSeasonTitle = findViewById(R.id.tvLeaderboardSeasonTitle);
+        tvLeaderboardCutoffNotice = findViewById(R.id.tvLeaderboardCutoffNotice);
+        btnRefreshLeaderboard = findViewById(R.id.btnRefreshLeaderboard);
+        rvLeaderboard = findViewById(R.id.rvLeaderboard);
+        progressLeaderboard = findViewById(R.id.progressLeaderboard);
+        layoutLeaderboardError = findViewById(R.id.layoutLeaderboardError);
+        tvLeaderboardError = findViewById(R.id.tvLeaderboardError);
+        btnRetryLeaderboard = findViewById(R.id.btnRetryLeaderboard);
+        layoutLeaderboardEmpty = findViewById(R.id.layoutLeaderboardEmpty);
+        layoutCurrentPlayerSticky = findViewById(R.id.layoutCurrentPlayerSticky);
+        tvStickyUserRank = findViewById(R.id.tvStickyUserRank);
+        tvStickyUserName = findViewById(R.id.tvStickyUserName);
+        tvStickyUserStatus = findViewById(R.id.tvStickyUserStatus);
+        tvStickyUserScore = findViewById(R.id.tvStickyUserScore);
+
+        rvLeaderboard.setLayoutManager(new LinearLayoutManager(this));
+        leaderboardAdapter = new LeaderboardAdapter();
+        rvLeaderboard.setAdapter(leaderboardAdapter);
+
+        // Home Screen Views
+        homeActiveMatchPanel = findViewById(R.id.homeActiveMatchPanel);
+        tvHomeActiveDetail = findViewById(R.id.tvHomeActiveDetail);
+        btnHomeResumeMatch = findViewById(R.id.btnHomeResumeMatch);
+        rgHomeSide = findViewById(R.id.rgHomeSide);
+        rbHomeWhite = findViewById(R.id.rbHomeWhite);
+        rbHomeBlack = findViewById(R.id.rbHomeBlack);
+        tvHomeEloLabel = findViewById(R.id.tvHomeEloLabel);
+        sliderHomeElo = findViewById(R.id.sliderHomeElo);
+        btnHomeStartAi = findViewById(R.id.btnHomeStartAi);
+        btnHomeStartTwoPlayer = findViewById(R.id.btnHomeStartTwoPlayer);
+        tvStatPlayed = findViewById(R.id.tvStatPlayed);
+        tvStatWins = findViewById(R.id.tvStatWins);
+        tvStatLosses = findViewById(R.id.tvStatLosses);
+        tvStatDraws = findViewById(R.id.tvStatDraws);
+
+        // Game Screen Views
+        chessBoardView = findViewById(R.id.chessBoardView);
+        chessBoardView.setGame(game);
+        chessBoardView.setBoardListener(this);
+
+        ivTopAvatar = findViewById(R.id.ivTopAvatar);
+        tvTopName = findViewById(R.id.tvTopName);
+        tvTopCaptured = findViewById(R.id.tvTopCaptured);
+        tvTopDiff = findViewById(R.id.tvTopDiff);
+        tvTopStatus = findViewById(R.id.tvTopStatus);
+
+        bannerMoveAlert = findViewById(R.id.bannerMoveAlert);
+        ivBannerIcon = findViewById(R.id.ivBannerIcon);
+        tvBannerText = findViewById(R.id.tvBannerText);
+
+        ivBottomAvatar = findViewById(R.id.ivBottomAvatar);
+        tvBottomName = findViewById(R.id.tvBottomName);
+        tvBottomCaptured = findViewById(R.id.tvBottomCaptured);
+        tvBottomDiff = findViewById(R.id.tvBottomDiff);
+        tvTurnIndicator = findViewById(R.id.tvTurnIndicator);
+
+        tvMoveHistory = findViewById(R.id.tvMoveHistory);
+        btnNewGame = findViewById(R.id.btnNewGame);
+        btnUndo = findViewById(R.id.btnUndo);
+        btnFlip = findViewById(R.id.btnFlip);
+
+        // Settings Screen Views
+        btnThemeGreen = findViewById(R.id.btnThemeGreen);
+        btnThemeWalnut = findViewById(R.id.btnThemeWalnut);
+        btnThemeNavy = findViewById(R.id.btnThemeNavy);
+        tvLabelThemeGreen = findViewById(R.id.tvLabelThemeGreen);
+        tvLabelThemeWalnut = findViewById(R.id.tvLabelThemeWalnut);
+        tvLabelThemeNavy = findViewById(R.id.tvLabelThemeNavy);
+        tvSettingsEloLabel = findViewById(R.id.tvSettingsEloLabel);
+        sliderSettingsElo = findViewById(R.id.sliderSettingsElo);
+        switchAnimations = findViewById(R.id.switchAnimations);
+        switchArrow = findViewById(R.id.switchArrow);
+        switchSound = findViewById(R.id.switchSound);
+        switchVibration = findViewById(R.id.switchVibration);
+
+        updateSoundButtonIcon();
+    }
+
+    private void setupListeners() {
+        // Top Bar Navigation
+        btnTopBack.setOnClickListener(v -> showScreen(SCREEN_HOME));
+        btnNavHome.setOnClickListener(v -> showScreen(SCREEN_HOME));
+        btnNavGame.setOnClickListener(v -> showScreen(SCREEN_GAME));
+        btnNavLeaderboard.setOnClickListener(v -> showScreen(SCREEN_LEADERBOARD));
+        btnNavSettings.setOnClickListener(v -> showScreen(SCREEN_SETTINGS));
+
+        btnTopSound.setOnClickListener(v -> toggleSound());
+
+        // Profile & Google Account Linking Listeners
+        layoutGoogleLinkBanner.setOnClickListener(v -> startGoogleSignIn());
+        btnProfileLogout.setOnClickListener(v -> showLogoutDialog());
+
+        // Leaderboard Controls
+        btnRefreshLeaderboard.setOnClickListener(v -> loadLeaderboard(true));
+        btnRetryLeaderboard.setOnClickListener(v -> loadLeaderboard(true));
+
+        // Home Screen Controls
+        sliderHomeElo.setProgress(engineElo);
+        tvHomeEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+        sliderHomeElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                engineElo = Math.max(50, progress);
+                tvHomeEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+                tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+                sliderSettingsElo.setProgress(engineElo);
+                if (fromUser) {
+                    savePrefInt(KEY_ELO, engineElo);
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        btnHomeStartAi.setOnClickListener(v -> {
+            ChessGame.Side side = rbHomeWhite.isChecked() ? ChessGame.Side.WHITE : ChessGame.Side.BLACK;
+            startNewGame(MODE_PC_VS_PLAYER, side, engineElo, true);
+            showScreen(SCREEN_GAME);
+        });
+
+        btnHomeStartTwoPlayer.setOnClickListener(v -> {
+            startNewGame(MODE_TWO_PLAYER, ChessGame.Side.WHITE, engineElo, true);
+            showScreen(SCREEN_GAME);
+        });
+
+        btnHomeResumeMatch.setOnClickListener(v -> showScreen(SCREEN_GAME));
+
+        // Game Screen Controls
+        btnNewGame.setOnClickListener(v -> showNewGameDialog());
+        btnUndo.setOnClickListener(v -> handleUndo());
+        btnFlip.setOnClickListener(v -> chessBoardView.setFlipped(!chessBoardView.isFlipped()));
+
+        // Settings Screen Controls
+        btnThemeGreen.setOnClickListener(v -> selectTheme(0));
+        btnThemeWalnut.setOnClickListener(v -> selectTheme(1));
+        btnThemeNavy.setOnClickListener(v -> selectTheme(2));
+
+        sliderSettingsElo.setProgress(engineElo);
+        tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+        sliderSettingsElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                engineElo = Math.max(50, progress);
+                tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+                tvHomeEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+                sliderHomeElo.setProgress(engineElo);
+                if (fromUser) {
+                    savePrefInt(KEY_ELO, engineElo);
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        switchAnimations.setOnCheckedChangeListener((btn, isChecked) -> {
+            chessBoardView.setAnimationsEnabled(isChecked);
+            savePrefBoolean(KEY_ANIMATIONS, isChecked);
+        });
+
+        switchArrow.setOnCheckedChangeListener((btn, isChecked) -> {
+            chessBoardView.setShowTrajectoryArrow(isChecked);
+            savePrefBoolean(KEY_ARROW, isChecked);
+        });
+
+        switchSound.setOnCheckedChangeListener((btn, isChecked) -> {
+            soundManager.setEnabled(isChecked);
+            savePrefBoolean(KEY_SOUND, isChecked);
+            updateSoundButtonIcon();
+        });
+
+        switchVibration.setOnCheckedChangeListener((btn, isChecked) -> {
+            hapticEnabled = isChecked;
+            savePrefBoolean(KEY_HAPTIC, isChecked);
+        });
+    }
+
+    /**
+     * Centralized Screen Switching with Common Top Bar updates
+     */
+    public void showScreen(int screen) {
+        this.currentScreen = screen;
+
+        layoutHomeScreen.setVisibility(screen == SCREEN_HOME ? View.VISIBLE : View.GONE);
+        layoutGameScreen.setVisibility(screen == SCREEN_GAME ? View.VISIBLE : View.GONE);
+        layoutSettingsScreen.setVisibility(screen == SCREEN_SETTINGS ? View.VISIBLE : View.GONE);
+        layoutLeaderboardScreen.setVisibility(screen == SCREEN_LEADERBOARD ? View.VISIBLE : View.GONE);
+
+        // Update Top Bar Navigation States
+        int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
+        int inactiveColor = ContextCompat.getColor(this, R.color.nav_inactive_tint);
+
+        btnNavHome.setColorFilter(screen == SCREEN_HOME ? activeColor : inactiveColor);
+        btnNavGame.setColorFilter(screen == SCREEN_GAME ? activeColor : inactiveColor);
+        btnNavLeaderboard.setColorFilter(screen == SCREEN_LEADERBOARD ? activeColor : inactiveColor);
+        btnNavSettings.setColorFilter(screen == SCREEN_SETTINGS ? activeColor : inactiveColor);
+
+        // Show back button on sub-screens, show crown brand logo on home
+        if (screen == SCREEN_HOME) {
+            btnTopBack.setVisibility(View.GONE);
+            ivBrandIcon.setVisibility(View.VISIBLE);
+            tvAppTitle.setText("Off Chass");
+
+            // Update Home Active Game Status
+            boolean hasActiveGame = !game.getHistory().isEmpty() && !game.isGameOver();
+            homeActiveMatchPanel.setVisibility(hasActiveGame ? View.VISIBLE : View.GONE);
+            if (hasActiveGame) {
+                int moves = (game.getHistory().size() + 1) / 2;
+                String turn = (game.sideToMove() == ChessGame.Side.WHITE) ? "White" : "Black";
+                tvHomeActiveDetail.setText("Move " + moves + " • " + turn + " to move");
+            }
+            refreshStatsUi();
+            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
+        } else if (screen == SCREEN_GAME) {
+            btnTopBack.setVisibility(View.VISIBLE);
+            ivBrandIcon.setVisibility(View.GONE);
+            tvAppTitle.setText(gameMode == MODE_PC_VS_PLAYER ? "vs Computer" : "2-Player Match");
+            chessBoardView.invalidate();
+        } else if (screen == SCREEN_LEADERBOARD) {
+            btnTopBack.setVisibility(View.VISIBLE);
+            ivBrandIcon.setVisibility(View.GONE);
+            tvAppTitle.setText("Leaderboard");
+            loadLeaderboard(false);
+        } else {
+            btnTopBack.setVisibility(View.VISIBLE);
+            ivBrandIcon.setVisibility(View.GONE);
+            tvAppTitle.setText("Settings");
+        }
+    }
+
+    private void toggleSound() {
+        boolean newState = !soundManager.isEnabled();
+        soundManager.setEnabled(newState);
+        switchSound.setChecked(newState);
+        savePrefBoolean(KEY_SOUND, newState);
+        updateSoundButtonIcon();
+        Toast.makeText(this, newState ? "Sound enabled" : "Sound muted", Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateSoundButtonIcon() {
+        btnTopSound.setImageResource(soundManager.isEnabled() ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
+    }
+
+    private void selectTheme(int index) {
+        chessBoardView.setThemeIndex(index);
+        savePrefInt(KEY_THEME, index);
+        updateThemeButtonsUi(index);
+    }
+
+    private void syncSettingsUi(int themeIdx, boolean anims, boolean arrow, boolean sound, boolean haptic) {
+        updateThemeButtonsUi(themeIdx);
+        switchAnimations.setChecked(anims);
+        switchArrow.setChecked(arrow);
+        switchSound.setChecked(sound);
+        switchVibration.setChecked(haptic);
+    }
+
+    private void updateThemeButtonsUi(int themeIdx) {
+        btnThemeGreen.setBackgroundResource(themeIdx == 0 ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
+        btnThemeWalnut.setBackgroundResource(themeIdx == 1 ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
+        btnThemeNavy.setBackgroundResource(themeIdx == 2 ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
+
+        int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
+        int inactiveColor = ContextCompat.getColor(this, R.color.text_secondary);
+
+        tvLabelThemeGreen.setTextColor(themeIdx == 0 ? activeColor : inactiveColor);
+        tvLabelThemeWalnut.setTextColor(themeIdx == 1 ? activeColor : inactiveColor);
+        tvLabelThemeNavy.setTextColor(themeIdx == 2 ? activeColor : inactiveColor);
+    }
+
+    private void refreshStatsUi() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        tvStatPlayed.setText(String.valueOf(prefs.getInt(KEY_STAT_PLAYED, 0)));
+        tvStatWins.setText(String.valueOf(prefs.getInt(KEY_STAT_WINS, 0)));
+        tvStatLosses.setText(String.valueOf(prefs.getInt(KEY_STAT_LOSSES, 0)));
+        tvStatDraws.setText(String.valueOf(prefs.getInt(KEY_STAT_DRAWS, 0)));
+    }
+
+    public void startNewGame(int mode, ChessGame.Side side, int elo, boolean notifyBanner) {
+        this.gameMode = mode;
+        this.humanSide = side;
+        this.engineElo = elo;
+
+        savePrefInt(KEY_MODE, mode);
+        savePrefInt(KEY_ELO, elo);
+
+        game.reset();
+        chessBoardView.setGame(game);
+
+        if (gameMode == MODE_PC_VS_PLAYER) {
+            chessBoardView.setFlipped(humanSide == ChessGame.Side.BLACK);
+        } else {
+            chessBoardView.setFlipped(false);
+        }
+
+        updateUi();
+
+        if (notifyBanner) {
+            if (gameMode == MODE_PC_VS_PLAYER) {
+                if (humanSide == ChessGame.Side.WHITE) {
+                    showBanner(R.drawable.ic_circle_status, R.color.green_accent,
+                            "Game Started — You play White. Select a piece to move", R.drawable.bg_banner_normal);
+                } else {
+                    showBanner(R.drawable.ic_robot, R.color.gold_accent,
+                            "Game Started — Computer (White) is calculating opening move...", R.drawable.bg_banner_thinking);
+                    triggerAiMove();
+                }
+            } else {
+                showBanner(R.drawable.ic_circle_status, R.color.green_accent,
+                        "Two-Player Match — White to move", R.drawable.bg_banner_normal);
+            }
+        }
+    }
+
+    private void updateUi() {
+        boolean isAiMode = (gameMode == MODE_PC_VS_PLAYER);
+
+        // Player Labels and Avatars
+        if (isAiMode) {
+            tvTopName.setText("Computer (" + engineElo + " Elo)");
+            ivTopAvatar.setImageResource(R.drawable.ic_robot);
+            tvBottomName.setText(humanSide == ChessGame.Side.WHITE ? "You (White)" : "You (Black)");
+            ivBottomAvatar.setImageResource(R.drawable.ic_person);
+        } else {
+            tvTopName.setText("Player 2 (Black)");
+            ivTopAvatar.setImageResource(R.drawable.ic_person);
+            tvBottomName.setText("Player 1 (White)");
+            ivBottomAvatar.setImageResource(R.drawable.ic_person);
+        }
+
+        // Captured Pieces Strings
+        tvTopCaptured.setText(buildCapturedString(game.getWhiteCaptured()));
+        tvBottomCaptured.setText(buildCapturedString(game.getBlackCaptured()));
+
+        // Material Advantage Diff
+        int diff = game.getMaterialScoreDiff();
+        if (diff > 0) {
+            tvBottomDiff.setText(humanSide == ChessGame.Side.WHITE ? "+" + diff : "");
+            tvTopDiff.setText(humanSide == ChessGame.Side.BLACK ? "+" + diff : "");
+        } else if (diff < 0) {
+            tvBottomDiff.setText(humanSide == ChessGame.Side.BLACK ? "+" + (-diff) : "");
+            tvTopDiff.setText(humanSide == ChessGame.Side.WHITE ? "+" + (-diff) : "");
+        } else {
+            tvTopDiff.setText("");
+            tvBottomDiff.setText("");
+        }
+
+        // Turn indicator
+        if (game.isGameOver()) {
+            tvTurnIndicator.setText(game.describePosition());
+            tvTurnIndicator.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
+            chessBoardView.setInputEnabled(false);
+            tvTopStatus.setVisibility(View.GONE);
+        } else {
+            boolean isWhiteTurn = (game.sideToMove() == ChessGame.Side.WHITE);
+            String turnText = isWhiteTurn ? "White to move" : "Black to move";
+            if (game.isCheck()) turnText += " (Check)";
+            tvTurnIndicator.setText(turnText);
+            tvTurnIndicator.setTextColor(ContextCompat.getColor(this, game.isCheck() ? R.color.red_accent : R.color.green_accent));
+
+            boolean isHumanTurn = !isAiMode || (game.sideToMove() == humanSide);
+            chessBoardView.setInputEnabled(isHumanTurn);
+            tvTopStatus.setVisibility(isHumanTurn ? View.GONE : View.VISIBLE);
+        }
+
+        // Move History List
+        StringBuilder historySb = new StringBuilder();
+        List<ChessGame.MoveRecord> history = game.getHistory();
+        if (history.isEmpty()) {
+            historySb.append("No moves played yet");
+        } else {
+            for (int i = 0; i < history.size(); i++) {
+                if (i % 2 == 0) {
+                    historySb.append((i / 2 + 1)).append(". ");
+                }
+                historySb.append(history.get(i).san).append("  ");
+            }
+        }
+        tvMoveHistory.setText(historySb.toString().trim());
+
+        chessBoardView.invalidate();
+    }
+
+    private void showBanner(int iconRes, int tintRes, String text, int backgroundRes) {
+        ivBannerIcon.setImageResource(iconRes);
+        ivBannerIcon.setColorFilter(ContextCompat.getColor(this, tintRes));
+        tvBannerText.setText(text);
+        bannerMoveAlert.setBackgroundResource(backgroundRes);
+    }
+
+    private void updateBannerForMove(ChessGame.MoveEvent event, boolean isPlayer) {
+        List<ChessGame.MoveRecord> history = game.getHistory();
+        if (history.isEmpty()) {
+            showBanner(R.drawable.ic_circle_status, R.color.green_accent,
+                    "Your turn — Select a piece to move", R.drawable.bg_banner_normal);
+            return;
+        }
+
+        ChessGame.MoveRecord last = history.get(history.size() - 1);
+        String explanation = MoveDescriber.describe(game, last.from, last.to, last.promotion, last.san, isPlayer);
+
+        if (event == ChessGame.MoveEvent.CHECKMATE || game.isGameOver()) {
+            boolean isWin = (game.getOutcome() == ChessGame.Outcome.WHITE_WINS && humanSide == ChessGame.Side.WHITE)
+                    || (game.getOutcome() == ChessGame.Outcome.BLACK_WINS && humanSide == ChessGame.Side.BLACK);
+            if (gameMode == MODE_TWO_PLAYER) {
+                showBanner(R.drawable.ic_trophy, R.color.gold_accent,
+                        "Checkmate: " + game.describePosition(), R.drawable.bg_banner_check);
+            } else {
+                showBanner(isWin ? R.drawable.ic_trophy : R.drawable.ic_alert,
+                        isWin ? R.color.gold_accent : R.color.red_accent,
+                        explanation, isWin ? R.drawable.bg_banner_victory : R.drawable.bg_banner_check);
+            }
+            vibrate(220);
+        } else if (event == ChessGame.MoveEvent.CHECK || game.isCheck()) {
+            showBanner(R.drawable.ic_alert, R.color.red_accent,
+                    "Check: " + explanation, R.drawable.bg_banner_check);
+            vibrate(100);
+        } else {
+            showBanner(R.drawable.ic_chess, R.color.gold_accent,
+                    explanation, R.drawable.bg_banner_normal);
+        }
+    }
+
+    private void vibrate(long ms) {
+        if (!hapticEnabled) return;
+        if (vibrator != null && vibrator.hasVibrator()) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    vibrator.vibrate(ms);
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private String buildCapturedString(List<Character> list) {
+        if (list.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (char c : list) {
+            sb.append(Character.toUpperCase(c)).append(" ");
+        }
+        return sb.toString().trim();
+    }
+
+    @Override
+    public void onMoveCompleted(ChessGame.MoveEvent event) {
+        soundManager.play(event);
+        if (event == ChessGame.MoveEvent.CHECK || event == ChessGame.MoveEvent.CHECKMATE) {
+            vibrate(120);
+        } else if (event == ChessGame.MoveEvent.CAPTURE) {
+            vibrate(40);
+        }
+
+        updateUi();
+        updateBannerForMove(event, true);
+
+        if (game.isGameOver()) {
+            recordGameOutcome();
+            mainHandler.postDelayed(this::showGameOverDialog, 600);
+            return;
+        }
+
+        // If next turn is AI, start AI thinking
+        if (gameMode == MODE_PC_VS_PLAYER && game.sideToMove() != humanSide) {
+            triggerAiMove();
+        }
+    }
+
+    @Override
+    public void onPromotionRequested(int from, int to) {
+        showPromotionDialog(from, to);
+    }
+
+    private void triggerAiMove() {
+        chessBoardView.setInputEnabled(false);
+        tvTopStatus.setVisibility(View.VISIBLE);
+        tvTopStatus.setText("Thinking...");
+        showBanner(R.drawable.ic_robot, R.color.gold_accent,
+                "Computer is thinking (" + engineElo + " Elo)...", R.drawable.bg_banner_thinking);
+
+        aiExecutor.execute(() -> {
+            long startTime = System.currentTimeMillis();
+            String bestUci = ChessEngine.computeBestMove(game, engineElo);
+            long elapsed = System.currentTimeMillis() - startTime;
+
+            long targetDelay = 700;
+            if (elapsed < targetDelay) {
+                try {
+                    Thread.sleep(targetDelay - elapsed);
+                } catch (InterruptedException ignored) {}
+            }
+
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (bestUci != null && bestUci.length() >= 4) {
+                    int from = ChessGame.parse(bestUci.substring(0, 2));
+                    int to = ChessGame.parse(bestUci.substring(2, 4));
+
+                    chessBoardView.animateAiMove(from, to, () -> {
+                        ChessGame.MoveEvent event = game.tryUciMove(bestUci);
+                        if (event != null) {
+                            soundManager.play(event);
+                            if (event == ChessGame.MoveEvent.CHECK || event == ChessGame.MoveEvent.CHECKMATE) {
+                                vibrate(120);
+                            } else if (event == ChessGame.MoveEvent.CAPTURE) {
+                                vibrate(40);
+                            }
+                        }
+                        updateUi();
+                        updateBannerForMove(event, false);
+
+                        if (game.isGameOver()) {
+                            recordGameOutcome();
+                            mainHandler.postDelayed(this::showGameOverDialog, 600);
+                        }
+                    });
+                } else {
+                    updateUi();
+                }
+            });
+        });
+    }
+
+    private void handleUndo() {
+        if (gameMode == MODE_TWO_PLAYER) {
+            if (game.undo()) {
+                updateUi();
+                showBanner(R.drawable.ic_undo, R.color.gold_accent, "Move undone. Turn reverted.", R.drawable.bg_banner_normal);
+                soundManager.play(ChessGame.MoveEvent.NORMAL);
+            }
+        } else {
+            if (game.sideToMove() == humanSide) {
+                if (game.undo()) {
+                    game.undo();
+                    updateUi();
+                    showBanner(R.drawable.ic_undo, R.color.gold_accent, "Moves undone. Your turn to play.", R.drawable.bg_banner_normal);
+                    soundManager.play(ChessGame.MoveEvent.NORMAL);
+                }
+            } else {
+                if (game.undo()) {
+                    updateUi();
+                    showBanner(R.drawable.ic_undo, R.color.gold_accent, "Move undone.", R.drawable.bg_banner_normal);
+                    soundManager.play(ChessGame.MoveEvent.NORMAL);
+                }
+            }
+        }
+    }
+
+    private void recordGameOutcome() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        int played = prefs.getInt(KEY_STAT_PLAYED, 0) + 1;
+        int wins = prefs.getInt(KEY_STAT_WINS, 0);
+        int losses = prefs.getInt(KEY_STAT_LOSSES, 0);
+        int draws = prefs.getInt(KEY_STAT_DRAWS, 0);
+
+        ChessGame.Outcome outcome = game.getOutcome();
+        boolean isWhiteWin = (outcome == ChessGame.Outcome.WHITE_WINS);
+        boolean isBlackWin = (outcome == ChessGame.Outcome.BLACK_WINS);
+
+        if (gameMode == MODE_PC_VS_PLAYER) {
+            boolean isHumanWin = (isWhiteWin && humanSide == ChessGame.Side.WHITE) ||
+                    (isBlackWin && humanSide == ChessGame.Side.BLACK);
+            if (isHumanWin) wins++;
+            else if (isWhiteWin || isBlackWin) losses++;
+            else draws++;
+        } else {
+            if (isWhiteWin || isBlackWin) wins++;
+            else draws++;
+        }
+
+        prefs.edit()
+                .putInt(KEY_STAT_PLAYED, played)
+                .putInt(KEY_STAT_WINS, wins)
+                .putInt(KEY_STAT_LOSSES, losses)
+                .putInt(KEY_STAT_DRAWS, draws)
+                .apply();
+
+        refreshStatsUi();
+    }
+
+    private void showNewGameDialog() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_new_game);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        RadioGroup rgMode = dialog.findViewById(R.id.rgMode);
+        RadioButton rbPcVsPlayer = dialog.findViewById(R.id.rbPcVsPlayer);
+        RadioButton rbTwoPlayer = dialog.findViewById(R.id.rbTwoPlayer);
+
+        LinearLayout layoutSideSelect = dialog.findViewById(R.id.layoutSideSelect);
+        RadioButton rbSideWhite = dialog.findViewById(R.id.rbSideWhite);
+        RadioButton rbSideBlack = dialog.findViewById(R.id.rbSideBlack);
+
+        LinearLayout layoutEloSelect = dialog.findViewById(R.id.layoutEloSelect);
+        TextView tvDialogEloValue = dialog.findViewById(R.id.tvDialogEloValue);
+        SeekBar sliderDialogElo = dialog.findViewById(R.id.sliderDialogElo);
+
+        MaterialButton btnCancel = dialog.findViewById(R.id.btnCancelNewGame);
+        MaterialButton btnConfirm = dialog.findViewById(R.id.btnConfirmNewGame);
+
+        if (gameMode == MODE_PC_VS_PLAYER) {
+            rbPcVsPlayer.setChecked(true);
+            layoutSideSelect.setVisibility(View.VISIBLE);
+            layoutEloSelect.setVisibility(View.VISIBLE);
+        } else {
+            rbTwoPlayer.setChecked(true);
+            layoutSideSelect.setVisibility(View.GONE);
+            layoutEloSelect.setVisibility(View.GONE);
+        }
+
+        if (humanSide == ChessGame.Side.WHITE) rbSideWhite.setChecked(true);
+        else rbSideBlack.setChecked(true);
+
+        sliderDialogElo.setProgress(engineElo);
+        tvDialogEloValue.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+
+        rgMode.setOnCheckedChangeListener((group, checkedId) -> {
+            boolean isPc = (checkedId == R.id.rbPcVsPlayer);
+            layoutSideSelect.setVisibility(isPc ? View.VISIBLE : View.GONE);
+            layoutEloSelect.setVisibility(isPc ? View.VISIBLE : View.GONE);
+        });
+
+        sliderDialogElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int elo = Math.max(50, progress);
+                tvDialogEloValue.setText(elo + " Elo — " + ChessEngine.getSkillTierName(elo));
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        btnConfirm.setOnClickListener(v -> {
+            int selectedMode = rbPcVsPlayer.isChecked() ? MODE_PC_VS_PLAYER : MODE_TWO_PLAYER;
+            ChessGame.Side side = rbSideWhite.isChecked() ? ChessGame.Side.WHITE : ChessGame.Side.BLACK;
+            int chosenElo = sliderDialogElo.getProgress();
+            dialog.dismiss();
+            startNewGame(selectedMode, side, chosenElo, true);
+            showScreen(SCREEN_GAME);
+        });
+
+        dialog.show();
+    }
+
+    private void showPromotionDialog(int from, int to) {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_promotion);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        MaterialButton btnQueen = dialog.findViewById(R.id.btnPromoQueen);
+        MaterialButton btnRook = dialog.findViewById(R.id.btnPromoRook);
+        MaterialButton btnBishop = dialog.findViewById(R.id.btnPromoBishop);
+        MaterialButton btnKnight = dialog.findViewById(R.id.btnPromoKnight);
+
+        btnQueen.setOnClickListener(v -> {
+            chessBoardView.executePromotionMove(from, to, 'Q');
+            dialog.dismiss();
+        });
+        btnRook.setOnClickListener(v -> {
+            chessBoardView.executePromotionMove(from, to, 'R');
+            dialog.dismiss();
+        });
+        btnBishop.setOnClickListener(v -> {
+            chessBoardView.executePromotionMove(from, to, 'B');
+            dialog.dismiss();
+        });
+        btnKnight.setOnClickListener(v -> {
+            chessBoardView.executePromotionMove(from, to, 'N');
+            dialog.dismiss();
+        });
+
+        dialog.setCancelable(false);
+        dialog.show();
+    }
+
+    private void showGameOverDialog() {
+        if (isFinishing() || isDestroyed()) return;
+
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_game_over);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        ImageView ivIcon = dialog.findViewById(R.id.ivGameOverIcon);
+        TextView tvTitle = dialog.findViewById(R.id.tvGameOverTitle);
+        TextView tvDesc = dialog.findViewById(R.id.tvGameOverDesc);
+        TextView tvStats = dialog.findViewById(R.id.tvGameOverStats);
+        MaterialButton btnReview = dialog.findViewById(R.id.btnReviewBoard);
+        MaterialButton btnNewGameDialog = dialog.findViewById(R.id.btnGameOverNewGame);
+
+        ChessGame.Outcome outcome = game.getOutcome();
+        boolean isWhiteWin = (outcome == ChessGame.Outcome.WHITE_WINS);
+        boolean isBlackWin = (outcome == ChessGame.Outcome.BLACK_WINS);
+        boolean isHumanWin = (isWhiteWin && humanSide == ChessGame.Side.WHITE) ||
+                (isBlackWin && humanSide == ChessGame.Side.BLACK);
+
+        if (gameMode == MODE_TWO_PLAYER) {
+            if (isWhiteWin) {
+                ivIcon.setImageResource(R.drawable.ic_trophy);
+                ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.gold_accent));
+                tvTitle.setText("WHITE WINS");
+                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
+                tvDesc.setText("Checkmate. Player 1 (White) wins the match.");
+            } else if (isBlackWin) {
+                ivIcon.setImageResource(R.drawable.ic_trophy);
+                ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.gold_accent));
+                tvTitle.setText("BLACK WINS");
+                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
+                tvDesc.setText("Checkmate. Player 2 (Black) wins the match.");
+            } else {
+                ivIcon.setImageResource(R.drawable.ic_flag);
+                ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.primary_accent));
+                tvTitle.setText("DRAW");
+                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.primary_accent));
+                tvDesc.setText("Game drawn: " + game.describePosition());
+            }
+        } else {
+            if (isHumanWin) {
+                ivIcon.setImageResource(R.drawable.ic_trophy);
+                ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.gold_accent));
+                tvTitle.setText("VICTORY");
+                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
+                tvDesc.setText("Checkmate. You defeated the Computer (" + engineElo + " Elo).");
+            } else if (isWhiteWin || isBlackWin) {
+                ivIcon.setImageResource(R.drawable.ic_alert);
+                ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.red_accent));
+                tvTitle.setText("DEFEAT");
+                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.red_accent));
+                tvDesc.setText("Checkmate. The Computer has won the match.");
+            } else {
+                ivIcon.setImageResource(R.drawable.ic_flag);
+                ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.primary_accent));
+                tvTitle.setText("DRAW");
+                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.primary_accent));
+                tvDesc.setText("Game drawn: " + game.describePosition());
+            }
+        }
+
+        int plies = game.getHistory().size();
+        int fullMoves = (plies + 1) / 2;
+        tvStats.setText("Game concluded in " + fullMoves + " moves (" + plies + " plies)");
+
+        // Record Match Outcome to Global Leaderboard & Firestore
+        if (gameMode == MODE_PC_VS_PLAYER) {
+            boolean isDraw = (outcome != ChessGame.Outcome.WHITE_WINS && outcome != ChessGame.Outcome.BLACK_WINS);
+            LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
+                @Override
+                public void onScoreUpdated(long newScore, int delta) {
+                    mainHandler.post(() -> {
+                        String sign = (delta >= 0) ? "+" : "";
+                        tvStats.setText("Concluded in " + fullMoves + " moves • Season Rating: " + sign + delta + " (" + newScore + " PTS)");
+                        updateProfileUi(AuthManager.getInstance().getCurrentProfile());
+                    });
+                }
+
+                @Override
+                public void onError(String errorMessage) {}
+            });
+        }
+
+        btnReview.setOnClickListener(v -> dialog.dismiss());
+        btnNewGameDialog.setOnClickListener(v -> {
+            dialog.dismiss();
+            showNewGameDialog();
+        });
+
+        dialog.show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (currentScreen != SCREEN_HOME) {
+            showScreen(SCREEN_HOME);
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void savePrefBoolean(String key, boolean value) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(key, value).apply();
+    }
+
+    private void savePrefInt(String key, int value) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt(key, value).apply();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("screen", currentScreen);
+        outState.putInt("mode", gameMode);
+        outState.putInt("side", humanSide.ordinal());
+        outState.putInt("elo", engineElo);
+        outState.putBoolean("flipped", chessBoardView.isFlipped());
+    }
+
+    private void restoreState(Bundle state) {
+        currentScreen = state.getInt("screen", SCREEN_GAME);
+        gameMode = state.getInt("mode", MODE_PC_VS_PLAYER);
+        humanSide = ChessGame.Side.values()[state.getInt("side", 0)];
+        engineElo = state.getInt("elo", 1400);
+        boolean flipped = state.getBoolean("flipped", false);
+        chessBoardView.setFlipped(flipped);
+        sliderHomeElo.setProgress(engineElo);
+        sliderSettingsElo.setProgress(engineElo);
+        updateUi();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        soundManager.release();
+        aiExecutor.shutdownNow();
+    }
+
+    // ==========================================
+    // Firebase Authentication & Leaderboard Methods
+    // ==========================================
+
+    private void setupAuth() {
+        AuthManager auth = AuthManager.getInstance();
+        auth.setupGoogleClient(this);
+        auth.setListener(new AuthManager.AuthListener() {
+            @Override
+            public void onAuthStateChanged(FirebaseUser user, PlayerProfile profile) {
+                mainHandler.post(() -> {
+                    updateProfileUi(profile);
+                    if (currentScreen == SCREEN_LEADERBOARD) {
+                        loadLeaderboard(false);
+                    }
+                });
+            }
+
+            @Override
+            public void onAuthError(String errorMessage) {
+                mainHandler.post(() -> Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_SHORT).show());
+            }
+        });
+        auth.checkAndAutoLogin(this);
+    }
+
+    private void startGoogleSignIn() {
+        Intent signInIntent = AuthManager.getInstance().getGoogleSignInIntent();
+        if (signInIntent != null) {
+            startActivityForResult(signInIntent, AuthManager.RC_GOOGLE_SIGN_IN);
+        } else {
+            Toast.makeText(this, "Google Sign-In is initializing...", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == AuthManager.RC_GOOGLE_SIGN_IN && data != null) {
+            AuthManager.getInstance().handleGoogleSignInResult(data, this);
+        }
+    }
+
+    private void updateProfileUi(PlayerProfile profile) {
+        if (profile == null) return;
+
+        tvProfileName.setText(profile.getDisplayName());
+        tvProfileScore.setText(profile.getCurrentSeasonScore() + " PTS • Season " + profile.getCurrentSeasonId());
+
+        boolean isGoogle = profile.isGoogleAccount();
+        ivProfileVerified.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+        layoutGoogleLinkBanner.setVisibility(isGoogle ? View.GONE : View.VISIBLE);
+        btnProfileLogout.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+
+        // Update sticky rank profile bar as well
+        tvStickyUserName.setText(profile.getDisplayName() + (isGoogle ? " (Google)" : " (Guest)"));
+        tvStickyUserScore.setText(profile.getCurrentSeasonScore() + " PTS");
+        tvStickyUserStatus.setText("Playing in Season " + profile.getCurrentSeasonId());
+    }
+
+    private void loadLeaderboard(boolean forceRefresh) {
+        progressLeaderboard.setVisibility(View.VISIBLE);
+        layoutLeaderboardError.setVisibility(View.GONE);
+        layoutLeaderboardEmpty.setVisibility(View.GONE);
+
+        String seasonId = SeasonManager.getCurrentSeasonId();
+        tvLeaderboardSeasonTitle.setText("Season " + seasonId + " Top 100");
+
+        PlayerProfile currentProfile = AuthManager.getInstance().getCurrentProfile();
+        String currentUid = (currentProfile != null) ? currentProfile.getUid() : "";
+
+        LeaderboardRepository.getInstance(this).getTop100Leaderboard(forceRefresh, new LeaderboardRepository.LeaderboardCallback() {
+            @Override
+            public void onSuccess(List<PlayerProfile> players, boolean isFromCache) {
+                mainHandler.post(() -> {
+                    progressLeaderboard.setVisibility(View.GONE);
+
+                    if (players == null || players.isEmpty()) {
+                        layoutLeaderboardEmpty.setVisibility(View.VISIBLE);
+                        rvLeaderboard.setVisibility(View.GONE);
+                    } else {
+                        rvLeaderboard.setVisibility(View.VISIBLE);
+                        leaderboardAdapter.setData(players, currentUid);
+
+                        // Find current player's rank in Top 100
+                        int userRank = -1;
+                        for (int i = 0; i < players.size(); i++) {
+                            if (players.get(i).getUid().equals(currentUid)) {
+                                userRank = i + 1;
+                                break;
+                            }
+                        }
+
+                        if (userRank != -1) {
+                            tvStickyUserRank.setText("#" + userRank);
+                        } else {
+                            tvStickyUserRank.setText(">100");
+                        }
+                    }
+
+                    if (isFromCache) {
+                        tvLeaderboardCutoffNotice.setText("Cached • 5:00 AM IST Daily Lazy Refresh");
+                    } else {
+                        tvLeaderboardCutoffNotice.setText("Live Updated • Refreshed at 5:00 AM IST");
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                mainHandler.post(() -> {
+                    progressLeaderboard.setVisibility(View.GONE);
+                    rvLeaderboard.setVisibility(View.GONE);
+                    layoutLeaderboardError.setVisibility(View.VISIBLE);
+                    if (errorMessage != null && errorMessage.contains("FAILED_PRECONDITION") && errorMessage.contains("index")) {
+                        tvLeaderboardError.setText("Leaderboard index is building in Firebase.\nPlease tap Retry in a few seconds.");
+                    } else {
+                        tvLeaderboardError.setText(errorMessage != null ? errorMessage : "Could not load leaderboard");
+                    }
+                });
+            }
+        });
+    }
+
+    private void showLogoutDialog() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_logout);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+
+        TextView tvTitle = dialog.findViewById(R.id.tvLogoutTitle);
+        TextView tvMsg = dialog.findViewById(R.id.tvLogoutMessage);
+        MaterialButton btnCancel = dialog.findViewById(R.id.btnCancelLogout);
+        MaterialButton btnConfirm = dialog.findViewById(R.id.btnConfirmLogout);
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        btnConfirm.setOnClickListener(v -> {
+            dialog.dismiss();
+            AuthManager.getInstance().signOut(MainActivity.this);
+            Toast.makeText(MainActivity.this, "Switched to Guest Account", Toast.LENGTH_SHORT).show();
+        });
+
+        dialog.show();
+    }
+}
