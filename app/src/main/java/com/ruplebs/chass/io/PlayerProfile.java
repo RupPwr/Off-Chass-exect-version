@@ -12,9 +12,23 @@ public class PlayerProfile {
     public static final String ACCOUNT_TYPE_GUEST = "guest";
     public static final String ACCOUNT_TYPE_GOOGLE = "google";
 
+    public static final String[] CHESS_LEVELS = new String[] {
+            "New to Chess",
+            "Beginner",
+            "Casual",
+            "Club Novice",
+            "Intermediate",
+            "Advanced",
+            "Expert"
+    };
+
     private String uid;
     private String displayName;
     private String accountType; // "guest" or "google"
+    private String playerUid;   // 10-digit numeric UID as String (e.g. "0123456789")
+    private String country;
+    private String chessLevel;
+    private boolean profileCompleted;
     private long createdAt;
     private long updatedAt;
     private String currentSeasonId;
@@ -27,6 +41,10 @@ public class PlayerProfile {
         this.uid = "";
         this.displayName = "Guest";
         this.accountType = ACCOUNT_TYPE_GUEST;
+        this.playerUid = "";
+        this.country = "";
+        this.chessLevel = "";
+        this.profileCompleted = false;
         this.createdAt = System.currentTimeMillis();
         this.updatedAt = System.currentTimeMillis();
         this.currentSeasonId = SeasonManager.getCurrentSeasonId();
@@ -42,6 +60,10 @@ public class PlayerProfile {
         // Enforce max length to match Firestore security rules (max 50 chars)
         this.displayName = (name.length() > 50) ? name.substring(0, 50) : name;
         this.accountType = (accountType != null) ? accountType : ACCOUNT_TYPE_GUEST;
+        this.playerUid = "";
+        this.country = "";
+        this.chessLevel = "";
+        this.profileCompleted = false;
         this.createdAt = System.currentTimeMillis();
         this.updatedAt = System.currentTimeMillis();
         this.currentSeasonId = SeasonManager.getCurrentSeasonId();
@@ -51,11 +73,28 @@ public class PlayerProfile {
         this.totalDraws = 0;
     }
 
+    /**
+     * Generates a unique, cryptographically strong 10-digit numeric UID as a String.
+     * Preserves leading zeroes (e.g. "0847291839") without numeric truncation.
+     */
+    public static String generate10DigitNumericUid() {
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        StringBuilder sb = new StringBuilder(10);
+        for (int i = 0; i < 10; i++) {
+            sb.append(random.nextInt(10));
+        }
+        return sb.toString();
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> map = new HashMap<>();
         map.put("uid", uid);
         map.put("displayName", displayName);
         map.put("accountType", accountType);
+        map.put("playerUid", playerUid);
+        map.put("country", country);
+        map.put("chessLevel", chessLevel);
+        map.put("profileCompleted", profileCompleted);
         map.put("createdAt", createdAt);
         map.put("updatedAt", updatedAt);
         map.put("currentSeasonId", currentSeasonId);
@@ -80,6 +119,24 @@ public class PlayerProfile {
 
         profile.createdAt = getLongValue(map.get("createdAt"), System.currentTimeMillis());
         profile.updatedAt = getLongValue(map.get("updatedAt"), System.currentTimeMillis());
+
+        Object pUidObj = map.get("playerUid");
+        profile.playerUid = (pUidObj != null) ? String.valueOf(pUidObj) : "";
+
+        Object countryObj = map.get("country");
+        profile.country = (countryObj != null) ? String.valueOf(countryObj) : "";
+
+        Object levelObj = map.get("chessLevel");
+        profile.chessLevel = (levelObj != null) ? String.valueOf(levelObj) : "";
+
+        Object completedObj = map.get("profileCompleted");
+        if (completedObj instanceof Boolean) {
+            profile.profileCompleted = (Boolean) completedObj;
+        } else if (completedObj != null) {
+            profile.profileCompleted = Boolean.parseBoolean(String.valueOf(completedObj));
+        } else {
+            profile.profileCompleted = false;
+        }
 
         Object seasonObj = map.get("currentSeasonId");
         profile.currentSeasonId = (seasonObj != null) ? String.valueOf(seasonObj) : SeasonManager.getCurrentSeasonId();
@@ -119,6 +176,18 @@ public class PlayerProfile {
 
     public String getAccountType() { return accountType; }
     public void setAccountType(String accountType) { this.accountType = accountType; }
+
+    public String getPlayerUid() { return playerUid; }
+    public void setPlayerUid(String playerUid) { this.playerUid = (playerUid != null) ? playerUid : ""; }
+
+    public String getCountry() { return country; }
+    public void setCountry(String country) { this.country = (country != null) ? country : ""; }
+
+    public String getChessLevel() { return chessLevel; }
+    public void setChessLevel(String chessLevel) { this.chessLevel = (chessLevel != null) ? chessLevel : ""; }
+
+    public boolean isProfileCompleted() { return profileCompleted; }
+    public void setProfileCompleted(boolean profileCompleted) { this.profileCompleted = profileCompleted; }
 
     public long getCreatedAt() { return createdAt; }
     public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }

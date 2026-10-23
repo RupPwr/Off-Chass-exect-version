@@ -190,4 +190,53 @@ public class PlayerProfileTest {
         assertEquals(original.getTotalDraws(), restored.getTotalDraws());
         assertEquals(original.getCurrentSeasonId(), restored.getCurrentSeasonId());
     }
+
+    @Test
+    public void test10DigitNumericUidGeneration() {
+        String uid1 = PlayerProfile.generate10DigitNumericUid();
+        assertNotNull(uid1);
+        assertEquals(10, uid1.length());
+        assertTrue(uid1.matches("^[0-9]{10}$"));
+
+        String uid2 = PlayerProfile.generate10DigitNumericUid();
+        assertNotNull(uid2);
+        assertEquals(10, uid2.length());
+        assertTrue(uid2.matches("^[0-9]{10}$"));
+
+        // With 10^10 combinations, two consecutive generations should be distinct
+        assertNotEquals(uid1, uid2);
+    }
+
+    @Test
+    public void testSetupFieldsRoundTrip() {
+        PlayerProfile original = new PlayerProfile("firebase-uid", "Grandmaster", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        original.setPlayerUid("0123456789"); // Starts with 0
+        original.setCountry("India");
+        original.setChessLevel("Intermediate");
+        original.setProfileCompleted(true);
+
+        Map<String, Object> map = original.toMap();
+        assertEquals("0123456789", map.get("playerUid"));
+        assertEquals("India", map.get("country"));
+        assertEquals("Intermediate", map.get("chessLevel"));
+        assertEquals(true, map.get("profileCompleted"));
+
+        PlayerProfile restored = PlayerProfile.fromMap("firebase-uid", map);
+        assertEquals("0123456789", restored.getPlayerUid());
+        assertEquals("India", restored.getCountry());
+        assertEquals("Intermediate", restored.getChessLevel());
+        assertTrue(restored.isProfileCompleted());
+    }
+
+    @Test
+    public void testChessLevelsContainRequiredOptions() {
+        assertEquals(7, PlayerProfile.CHESS_LEVELS.length);
+        assertEquals("New to Chess", PlayerProfile.CHESS_LEVELS[0]);
+        assertEquals("Beginner", PlayerProfile.CHESS_LEVELS[1]);
+        assertEquals("Casual", PlayerProfile.CHESS_LEVELS[2]);
+        assertEquals("Club Novice", PlayerProfile.CHESS_LEVELS[3]);
+        assertEquals("Intermediate", PlayerProfile.CHESS_LEVELS[4]);
+        assertEquals("Advanced", PlayerProfile.CHESS_LEVELS[5]);
+        assertEquals("Expert", PlayerProfile.CHESS_LEVELS[6]);
+    }
 }

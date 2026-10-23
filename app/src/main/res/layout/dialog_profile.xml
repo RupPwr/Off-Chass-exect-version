@@ -93,6 +93,27 @@
             android:text="1200 PTS • Season 2026-H2"
             android:textColor="@color/gold_accent"
             android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvProfileDialogUid"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="monospace"
+            android:text="UID: 0000000000"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvProfileDialogDetails"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="sans-serif"
+            android:text="Country • Level"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <View
