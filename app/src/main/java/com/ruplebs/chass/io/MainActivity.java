@@ -12,12 +12,13 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.View;
+import android.content.Intent;
 import android.view.Window;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.content.Intent;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -32,6 +33,7 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
@@ -106,7 +108,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     // Screen Layout Containers
     private ScrollView layoutHomeScreen;
-    private ScrollView layoutGameScreen;
+    private LinearLayout layoutGameScreen;
     private ScrollView layoutSettingsScreen;
     private FrameLayout layoutLeaderboardScreen;
     private ScrollView layoutProfileSetupScreen;
@@ -159,6 +161,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     // Game Screen Views
     private ChessBoardView chessBoardView;
+    private LinearLayout cardTopPlayer;
     private ImageView ivTopAvatar;
     private TextView tvTopName;
     private TextView tvTopCaptured;
@@ -169,16 +172,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private ImageView ivBannerIcon;
     private TextView tvBannerText;
 
+    private LinearLayout cardBottomPlayer;
     private ImageView ivBottomAvatar;
     private TextView tvBottomName;
     private TextView tvBottomCaptured;
     private TextView tvBottomDiff;
     private TextView tvTurnIndicator;
 
+    private HorizontalScrollView hsvMoveHistory;
     private TextView tvMoveHistory;
     private MaterialButton btnNewGame;
     private MaterialButton btnUndo;
     private MaterialButton btnFlip;
+    private MaterialButton btnResign;
 
     // Settings Screen Views
     private LinearLayout btnThemeGreen;
@@ -324,26 +330,26 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         chessBoardView.setGame(game);
         chessBoardView.setBoardListener(this);
 
+        cardTopPlayer = findViewById(R.id.cardTopPlayer);
         ivTopAvatar = findViewById(R.id.ivTopAvatar);
         tvTopName = findViewById(R.id.tvTopName);
         tvTopCaptured = findViewById(R.id.tvTopCaptured);
         tvTopDiff = findViewById(R.id.tvTopDiff);
         tvTopStatus = findViewById(R.id.tvTopStatus);
 
-        bannerMoveAlert = findViewById(R.id.bannerMoveAlert);
-        ivBannerIcon = findViewById(R.id.ivBannerIcon);
-        tvBannerText = findViewById(R.id.tvBannerText);
-
+        cardBottomPlayer = findViewById(R.id.cardBottomPlayer);
         ivBottomAvatar = findViewById(R.id.ivBottomAvatar);
         tvBottomName = findViewById(R.id.tvBottomName);
         tvBottomCaptured = findViewById(R.id.tvBottomCaptured);
         tvBottomDiff = findViewById(R.id.tvBottomDiff);
         tvTurnIndicator = findViewById(R.id.tvTurnIndicator);
 
+        hsvMoveHistory = findViewById(R.id.hsvMoveHistory);
         tvMoveHistory = findViewById(R.id.tvMoveHistory);
         btnNewGame = findViewById(R.id.btnNewGame);
         btnUndo = findViewById(R.id.btnUndo);
         btnFlip = findViewById(R.id.btnFlip);
+        btnResign = findViewById(R.id.btnResign);
 
         // Settings Screen Views
         btnThemeGreen = findViewById(R.id.btnThemeGreen);
@@ -390,6 +396,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnNewGame.setOnClickListener(v -> showNewGameDialog());
         btnUndo.setOnClickListener(v -> handleUndo());
         btnFlip.setOnClickListener(v -> chessBoardView.setFlipped(!chessBoardView.isFlipped()));
+        if (btnResign != null) {
+            btnResign.setOnClickListener(v -> showResignDialog());
+        }
 
         // Settings Screen Controls
         btnThemeGreen.setOnClickListener(v -> selectTheme(0));
@@ -658,22 +667,49 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             tvBottomDiff.setText("");
         }
 
-        // Turn indicator
+        // Turn indicator & Active card glow
         if (game.isGameOver()) {
+            if (cardTopPlayer != null) cardTopPlayer.setBackgroundResource(R.drawable.bg_player_card_inactive);
+            if (cardBottomPlayer != null) cardBottomPlayer.setBackgroundResource(R.drawable.bg_player_card_inactive);
+            tvTurnIndicator.setVisibility(View.VISIBLE);
             tvTurnIndicator.setText(game.describePosition());
             tvTurnIndicator.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
             chessBoardView.setInputEnabled(false);
             tvTopStatus.setVisibility(View.GONE);
         } else {
             boolean isWhiteTurn = (game.sideToMove() == ChessGame.Side.WHITE);
-            String turnText = isWhiteTurn ? "White to move" : "Black to move";
-            if (game.isCheck()) turnText += " (Check)";
-            tvTurnIndicator.setText(turnText);
-            tvTurnIndicator.setTextColor(ContextCompat.getColor(this, game.isCheck() ? R.color.red_accent : R.color.green_accent));
+            boolean isTopTurn;
+            if (isAiMode) {
+                isTopTurn = (game.sideToMove() != humanSide);
+            } else {
+                isTopTurn = !isWhiteTurn; // Black is player 2 (top)
+            }
+
+            if (isTopTurn) {
+                if (cardTopPlayer != null) cardTopPlayer.setBackgroundResource(R.drawable.bg_player_card_active);
+                if (cardBottomPlayer != null) cardBottomPlayer.setBackgroundResource(R.drawable.bg_player_card_inactive);
+                tvTopStatus.setVisibility(View.VISIBLE);
+                if (isAiMode) {
+                    tvTopStatus.setText("Thinking...");
+                    tvTopStatus.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
+                } else {
+                    String statusText = game.isCheck() ? "Check!" : "To move";
+                    tvTopStatus.setText(statusText);
+                    tvTopStatus.setTextColor(ContextCompat.getColor(this, game.isCheck() ? R.color.red_accent : R.color.green_accent));
+                }
+                tvTurnIndicator.setVisibility(View.GONE);
+            } else {
+                if (cardBottomPlayer != null) cardBottomPlayer.setBackgroundResource(R.drawable.bg_player_card_active);
+                if (cardTopPlayer != null) cardTopPlayer.setBackgroundResource(R.drawable.bg_player_card_inactive);
+                tvTurnIndicator.setVisibility(View.VISIBLE);
+                String statusText = game.isCheck() ? "Check!" : (isAiMode ? "Your turn" : "To move");
+                tvTurnIndicator.setText(statusText);
+                tvTurnIndicator.setTextColor(ContextCompat.getColor(this, game.isCheck() ? R.color.red_accent : R.color.green_accent));
+                tvTopStatus.setVisibility(View.GONE);
+            }
 
             boolean isHumanTurn = !isAiMode || (game.sideToMove() == humanSide);
             chessBoardView.setInputEnabled(isHumanTurn);
-            tvTopStatus.setVisibility(isHumanTurn ? View.GONE : View.VISIBLE);
         }
 
         // Move History List
@@ -690,11 +726,15 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             }
         }
         tvMoveHistory.setText(historySb.toString().trim());
+        if (hsvMoveHistory != null) {
+            hsvMoveHistory.post(() -> hsvMoveHistory.fullScroll(View.FOCUS_RIGHT));
+        }
 
         chessBoardView.invalidate();
     }
 
     private void showBanner(int iconRes, int tintRes, String text, int backgroundRes) {
+        if (bannerMoveAlert == null || ivBannerIcon == null || tvBannerText == null) return;
         ivBannerIcon.setImageResource(iconRes);
         ivBannerIcon.setColorFilter(ContextCompat.getColor(this, tintRes));
         tvBannerText.setText(text);
@@ -960,6 +1000,33 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         dialog.show();
     }
 
+    private void showResignDialog() {
+        if (game == null || game.isGameOver()) {
+            Toast.makeText(this, "No active match to resign", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String title = "Resign Game?";
+        String message = (gameMode == MODE_PC_VS_PLAYER)
+                ? "Are you sure you want to resign against Computer?"
+                : (game.sideToMove() == ChessGame.Side.WHITE ? "Player 1 (White)" : "Player 2 (Black)") + " will resign.";
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("Resign", (dialog, which) -> {
+                    ChessGame.Side resigningSide = (gameMode == MODE_PC_VS_PLAYER)
+                            ? humanSide
+                            : game.sideToMove();
+                    game.resign(resigningSide);
+                    updateUi();
+                    recordGameOutcome();
+                    showGameOverDialog();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void showPromotionDialog(int from, int to) {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -1023,13 +1090,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.gold_accent));
                 tvTitle.setText("WHITE WINS");
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
-                tvDesc.setText("Checkmate. Player 1 (White) wins the match.");
+                tvDesc.setText(game.isResigned() ? "Player 2 (Black) resigned. Player 1 (White) wins." : "Checkmate. Player 1 (White) wins the match.");
             } else if (isBlackWin) {
                 ivIcon.setImageResource(R.drawable.ic_trophy);
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.gold_accent));
                 tvTitle.setText("BLACK WINS");
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
-                tvDesc.setText("Checkmate. Player 2 (Black) wins the match.");
+                tvDesc.setText(game.isResigned() ? "Player 1 (White) resigned. Player 2 (Black) wins." : "Checkmate. Player 2 (Black) wins the match.");
             } else {
                 ivIcon.setImageResource(R.drawable.ic_flag);
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.primary_accent));
@@ -1043,13 +1110,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.gold_accent));
                 tvTitle.setText("VICTORY");
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
-                tvDesc.setText("Checkmate. You defeated the Computer (" + engineElo + " Elo).");
+                tvDesc.setText(game.isResigned() ? "Computer resigned. You won the match!" : "Checkmate. You defeated the Computer (" + engineElo + " Elo).");
             } else if (isWhiteWin || isBlackWin) {
                 ivIcon.setImageResource(R.drawable.ic_alert);
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.red_accent));
-                tvTitle.setText("DEFEAT");
+                tvTitle.setText(game.isResigned() ? "RESIGNED" : "DEFEAT");
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.red_accent));
-                tvDesc.setText("Checkmate. The Computer has won the match.");
+                tvDesc.setText(game.isResigned() ? "You resigned the match against Computer." : "Checkmate. The Computer has won the match.");
             } else {
                 ivIcon.setImageResource(R.drawable.ic_flag);
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.primary_accent));

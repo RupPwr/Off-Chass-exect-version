@@ -100,4 +100,28 @@ public class ChessTest {
             assertTrue("Engine should compute under 2000ms (took " + elapsed + "ms)", elapsed < 2000);
         }
     }
+
+    @Test
+    public void testResignWhite() {
+        ChessGame game = new ChessGame();
+        assertFalse(game.isGameOver());
+        game.resign(ChessGame.Side.WHITE);
+        assertTrue(game.isGameOver());
+        assertTrue(game.isResigned());
+        assertEquals(ChessGame.Side.WHITE, game.getResignedSide());
+        assertEquals(ChessGame.Outcome.BLACK_WINS, game.getOutcome());
+        assertEquals("White resigned — Black wins!", game.describePosition());
+    }
+
+    @Test
+    public void testResignBlack() {
+        ChessGame game = new ChessGame();
+        game.tryUciMove("e2e4");
+        game.resign(ChessGame.Side.BLACK);
+        assertTrue(game.isGameOver());
+        assertTrue(game.isResigned());
+        assertEquals(ChessGame.Side.BLACK, game.getResignedSide());
+        assertEquals(ChessGame.Outcome.WHITE_WINS, game.getOutcome());
+        assertEquals("Black resigned — White wins!", game.describePosition());
+    }
 }

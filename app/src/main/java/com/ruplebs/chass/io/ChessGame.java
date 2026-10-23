@@ -100,6 +100,8 @@ public final class ChessGame {
         halfMoves = 0;
         fullMoves = 1;
         outcome = Outcome.PLAYING;
+        resigned = false;
+        resignedSide = null;
         undoStack.clear();
         moveHistory.clear();
         positions = new HashMap<>();
@@ -115,6 +117,19 @@ public final class ChessGame {
     public Side sideToMove() { return turn; }
     public boolean isGameOver() { return outcome != Outcome.PLAYING; }
     public Outcome getOutcome() { return outcome; }
+
+    private boolean resigned = false;
+    private Side resignedSide = null;
+
+    public void resign(Side side) {
+        if (outcome != Outcome.PLAYING) return;
+        resigned = true;
+        resignedSide = side;
+        outcome = (side == Side.WHITE) ? Outcome.BLACK_WINS : Outcome.WHITE_WINS;
+    }
+
+    public boolean isResigned() { return resigned; }
+    public Side getResignedSide() { return resignedSide; }
 
     public boolean isCurrentPlayerPiece(int square) {
         return pieceAt(square) != EMPTY && owns(pieceAt(square), turn);
@@ -277,6 +292,9 @@ public final class ChessGame {
     }
 
     public String describePosition() {
+        if (resigned) {
+            return (resignedSide == Side.WHITE) ? "White resigned — Black wins!" : "Black resigned — White wins!";
+        }
         switch (outcome) {
             case WHITE_WINS: return "Checkmate — White wins!";
             case BLACK_WINS: return "Checkmate — Black wins!";
