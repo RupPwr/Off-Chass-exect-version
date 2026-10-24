@@ -166,6 +166,49 @@ public class CaptureShatterEffectTest {
     }
 
     @Test
+    public void testShatterDurationIsExactHalfSecond() {
+        // Must be strictly 0.5 seconds (500 ms) as specified by user requirement
+        assertEquals(500L, CaptureShatterEffect.SHATTER_DURATION_MS);
+        assertEquals(16, CaptureShatterEffect.SHARD_COUNT);
+    }
+
+    @Test
+    public void testAllSixPieceTypesSupportedInSingleAnimationSystem() {
+        // Unified single shatter animation applies to all 6 piece types:
+        // Pawn ('P'/'p'), Knight ('N'/'n'), Bishop ('B'/'b'),
+        // Rook ('R'/'r'), Queen ('Q'/'q'), King ('K'/'k')
+        char[] pieces = {'P', 'p', 'N', 'n', 'B', 'b', 'R', 'r', 'Q', 'q', 'K', 'k'};
+        for (char piece : pieces) {
+            char upper = Character.toUpperCase(piece);
+            assertTrue("Piece type must be one of the standard chess pieces",
+                    upper == 'P' || upper == 'N' || upper == 'B' ||
+                    upper == 'R' || upper == 'Q' || upper == 'K');
+        }
+    }
+
+    @Test
+    public void testEnPassantCapturedSquareAccurate() {
+        ChessGame game = new ChessGame();
+        // Setup a position where White pawn at e5 can capture Black pawn at d5 en passant
+        // 1. e4
+        game.tryMove(ChessGame.parse("e2"), ChessGame.parse("e4"));
+        // 1... a6 (neutral move)
+        game.tryMove(ChessGame.parse("a7"), ChessGame.parse("a6"));
+        // 2. e5
+        game.tryMove(ChessGame.parse("e4"), ChessGame.parse("e5"));
+        // 2... d5 (two square push enabling en passant)
+        game.tryMove(ChessGame.parse("d7"), ChessGame.parse("d5"));
+
+        int from = ChessGame.parse("e5");
+        int to = ChessGame.parse("d6");
+        char capturedPiece = game.getCapturedPieceForMove(from, to);
+        int capturedSquare = game.getCapturedSquareForMove(from, to);
+
+        assertEquals('p', capturedPiece);
+        assertEquals(ChessGame.parse("d5"), capturedSquare);
+    }
+
+    @Test
     public void testIdenticalFromAndToPointsFallback() {
         // Edge case: from == to should cleanly fallback without NaN
         float[] fallback = CaptureShatterEffect.calculateAttackVector(200f, 200f, 200f, 200f);

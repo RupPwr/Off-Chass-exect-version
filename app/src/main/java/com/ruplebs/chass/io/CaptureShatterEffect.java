@@ -31,8 +31,8 @@ import java.util.Random;
  */
 public final class CaptureShatterEffect {
 
-    private static final int SHARD_COUNT = 16;
-    private static final long SHATTER_DURATION_MS = 360L;
+    public static final int SHARD_COUNT = 16;
+    public static final long SHATTER_DURATION_MS = 500L;
 
     private static class ShardModel {
         final Path localPath = new Path();
@@ -283,12 +283,13 @@ public final class CaptureShatterEffect {
         if (!isActive || pieceBitmap == null || pieceBitmap.isRecycled()) return;
 
         float t = animProgress;
-        float gravity = boardSqSize * 0.22f * t * t;
+        float gravity = boardSqSize * 0.28f * t * t;
 
-        // Clean linear fadeout: full opacity during impact shock, smooth fade in second half
-        float alpha = t < 0.45f ? 1.0f : Math.max(0f, 1.0f - (t - 0.45f) / 0.55f);
+        // Clean linear fadeout: full opacity during initial impact shock (first 200ms, t < 0.40f),
+        // followed by smooth fadeout over the remaining 300ms (t: 0.40f -> 1.0f)
+        float alpha = t < 0.40f ? 1.0f : Math.max(0f, 1.0f - (t - 0.40f) / 0.60f);
 
-        // Smooth natural reduction as fragments disintegrate in distance (no artificial shockwave bounce)
+        // Smooth natural reduction as fragments disintegrate in distance
         float scale = Math.max(0.65f, 1.0f - t * 0.35f);
 
         canvas.save();
@@ -301,8 +302,8 @@ public final class CaptureShatterEffect {
             ShardModel model = shardModels.get(i);
             ShardInstance inst = shardInstances[i];
 
-            // Shard flight strictly governed by attack momentum + lateral deflection
-            float dragT = t * (1.0f - 0.22f * t);
+            // Shard flight strictly governed by attack momentum + aerodynamic drag + lateral deflection
+            float dragT = t * (1.0f - 0.20f * t);
             float forwardDist = inst.forwardSpeed * dragT;
             float lateralDist = inst.lateralSpeed * dragT;
 
@@ -369,6 +370,22 @@ public final class CaptureShatterEffect {
 
     public int getShardCount() {
         return SHARD_COUNT;
+    }
+
+    public long getDurationMs() {
+        return SHATTER_DURATION_MS;
+    }
+
+    public int getShatteringSquare() {
+        return shatteringSquare;
+    }
+
+    public char getShatteredPiece() {
+        return shatteredPiece;
+    }
+
+    public float getAnimProgress() {
+        return animProgress;
     }
 
     public void cancel() {
