@@ -131,6 +131,24 @@
                         android:textColor="@color/gold_accent"
                         android:textSize="12sp"
                         android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHomeEditProfile"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="12dp"
+                        android:backgroundTint="@color/surface_elevated"
+                        android:fontFamily="sans-serif-bold"
+                        android:text="Edit Player Profile"
+                        android:textAllCaps="false"
+                        android:textColor="@color/gold_accent"
+                        android:textSize="12sp"
+                        app:cornerRadius="19dp"
+                        app:icon="@drawable/ic_person"
+                        app:iconSize="14dp"
+                        app:iconTint="@color/gold_accent"
+                        app:strokeColor="@color/gold_accent"
+                        app:strokeWidth="1dp" />
                 </LinearLayout>
 
                 <!-- Active Match Card (Shown if game in progress) -->

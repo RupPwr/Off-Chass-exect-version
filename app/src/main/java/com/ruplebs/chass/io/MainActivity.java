@@ -460,6 +460,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             }
         });
         btnTopProfileAvatar.setOnClickListener(v -> showProfileDialog());
+        MaterialButton btnHomeEditProfile = findViewById(R.id.btnHomeEditProfile);
+        if (btnHomeEditProfile != null) {
+            btnHomeEditProfile.setOnClickListener(v -> showProfileDialog());
+        }
 
         // Bottom Navigation Bar
         btnBottomPlay.setOnClickListener(v -> showScreen(SCREEN_HOME));
@@ -1602,10 +1606,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     @Override
     public void onBackPressed() {
-        if (currentScreen == SCREEN_PROFILE_SETUP) {
-            Toast.makeText(this, "Please complete your profile to continue", Toast.LENGTH_SHORT).show();
-            moveTaskToBack(true);
-        } else if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
+        if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
             showConfirmExitGameDialog();
         } else if (currentScreen != SCREEN_HOME) {
             showScreen(SCREEN_HOME);
@@ -1753,17 +1754,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
                         if (isLoggingOut) {
                             isLoggingOut = false;
-                            showScreen(SCREEN_HOME);
-                            updateProfileUi(profile);
-                        } else if (!isCompleted) {
-                            prepareProfileSetupScreen(user, profile);
-                            showScreen(SCREEN_PROFILE_SETUP);
-                        } else {
-                            if (currentScreen == SCREEN_PROFILE_SETUP) {
-                                showScreen(SCREEN_HOME);
-                            }
-                            updateProfileUi(profile);
                         }
+                        if (currentScreen == SCREEN_PROFILE_SETUP) {
+                            showScreen(SCREEN_HOME);
+                        }
+                        updateProfileUi(profile);
                     } else {
                         updateProfileUi(profile);
                     }
@@ -1842,60 +1837,255 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         dialog.setContentView(R.layout.dialog_profile);
 
         PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-        TextView tvName = dialog.findViewById(R.id.tvProfileDialogName);
+        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
+        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String userUid = (user != null) ? user.getUid() : "guest";
+
+        // View bindings
+        TextView btnClose = dialog.findViewById(R.id.btnCloseProfileDialog);
         ImageView ivVerified = dialog.findViewById(R.id.ivProfileDialogVerified);
+        TextView tvAccountType = dialog.findViewById(R.id.tvProfileDialogAccountType);
         TextView tvScore = dialog.findViewById(R.id.tvProfileDialogScore);
         TextView tvUid = dialog.findViewById(R.id.tvProfileDialogUid);
-        TextView tvDetails = dialog.findViewById(R.id.tvProfileDialogDetails);
+        ImageButton btnCopyUid = dialog.findViewById(R.id.btnProfileDialogCopyUid);
+
+        TextInputLayout tilName = dialog.findViewById(R.id.tilProfileDialogName);
+        TextInputEditText etName = dialog.findViewById(R.id.etProfileDialogName);
+        TextInputLayout tilCountry = dialog.findViewById(R.id.tilProfileDialogCountry);
+        MaterialAutoCompleteTextView actvCountry = dialog.findViewById(R.id.actvProfileDialogCountry);
+        TextInputLayout tilChessLevel = dialog.findViewById(R.id.tilProfileDialogChessLevel);
+        MaterialAutoCompleteTextView actvChessLevel = dialog.findViewById(R.id.actvProfileDialogChessLevel);
+
+        LinearLayout layoutError = dialog.findViewById(R.id.layoutProfileDialogError);
+        TextView tvError = dialog.findViewById(R.id.tvProfileDialogErrorMessage);
+
+        MaterialButton btnCancel = dialog.findViewById(R.id.btnProfileDialogCancel);
+        MaterialButton btnSave = dialog.findViewById(R.id.btnProfileDialogSave);
         LinearLayout layoutGoogle = dialog.findViewById(R.id.layoutProfileDialogGoogleLink);
         MaterialButton btnLogout = dialog.findViewById(R.id.btnProfileDialogLogout);
-        TextView btnClose = dialog.findViewById(R.id.btnCloseProfileDialog);
 
-        if (profile != null) {
-            tvName.setText(profile.getDisplayName());
-            tvScore.setText(profile.getCurrentSeasonScore() + " PTS • Season " + profile.getCurrentSeasonId());
-            boolean isGoogle = profile.isGoogleAccount();
-            ivVerified.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
-            layoutGoogle.setVisibility(isGoogle ? View.GONE : View.VISIBLE);
-            btnLogout.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
-
-            if (tvUid != null) {
-                String uid = profile.getPlayerUid();
-                if (uid != null && !uid.isEmpty()) {
-                    tvUid.setText("UID: " + uid);
-                    tvUid.setVisibility(View.VISIBLE);
-                } else {
-                    tvUid.setVisibility(View.GONE);
-                }
-            }
-            if (tvDetails != null) {
-                String details = "";
-                if (profile.getCountry() != null && !profile.getCountry().isEmpty()) {
-                    details += profile.getCountry();
-                }
-                if (profile.getChessLevel() != null && !profile.getChessLevel().isEmpty()) {
-                    details += (details.isEmpty() ? "" : " • ") + profile.getChessLevel();
-                }
-                if (!details.isEmpty()) {
-                    tvDetails.setText(details);
-                    tvDetails.setVisibility(View.VISIBLE);
-                } else {
-                    tvDetails.setVisibility(View.GONE);
-                }
+        // 1. UID generation and preservation (strictly 10-digit numeric ID preserved)
+        String assignedUid = null;
+        if (profile != null && profile.getPlayerUid() != null && profile.getPlayerUid().length() == 10) {
+            assignedUid = profile.getPlayerUid();
+        }
+        if (assignedUid == null || assignedUid.isEmpty()) {
+            assignedUid = p.getString(KEY_PLAYER_UID + "_" + userUid, null);
+        }
+        if (assignedUid == null || assignedUid.length() != 10) {
+            assignedUid = PlayerProfile.generate10DigitNumericUid();
+            p.edit().putString(KEY_PLAYER_UID + "_" + userUid, assignedUid).apply();
+            if (profile != null) {
+                profile.setPlayerUid(assignedUid);
             }
         }
+        if (tvUid != null) {
+            tvUid.setText(assignedUid);
+        }
 
-        layoutGoogle.setOnClickListener(v -> {
-            dialog.dismiss();
-            startGoogleSignIn();
-        });
+        final String finalUid = assignedUid;
+        if (btnCopyUid != null) {
+            btnCopyUid.setOnClickListener(v -> {
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Player UID", finalUid));
+                    Toast.makeText(this, "Player UID copied: " + finalUid, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
 
-        btnLogout.setOnClickListener(v -> {
-            dialog.dismiss();
-            showLogoutDialog();
-        });
+        // 2. Account Type & Score display
+        boolean isGoogle = (profile != null && profile.isGoogleAccount()) || (user != null && !user.isAnonymous());
+        if (ivVerified != null) ivVerified.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+        if (tvAccountType != null) {
+            tvAccountType.setText(isGoogle ? "Google Account" : "Guest Account");
+        }
+        if (tvScore != null) {
+            long score = (profile != null) ? profile.getCurrentSeasonScore() : PlayerProfile.DEFAULT_RATING;
+            String season = (profile != null && profile.getCurrentSeasonId() != null) ? profile.getCurrentSeasonId() : SeasonManager.getCurrentSeasonId();
+            tvScore.setText(score + " PTS • Season " + season);
+        }
 
-        btnClose.setOnClickListener(v -> dialog.dismiss());
+        if (layoutGoogle != null) layoutGoogle.setVisibility(isGoogle ? View.GONE : View.VISIBLE);
+        if (btnLogout != null) btnLogout.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+
+        // 3. Setup Dropdown Adapters
+        ArrayAdapter<String> countryAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, CountryData.COUNTRIES);
+        if (actvCountry != null) actvCountry.setAdapter(countryAdapter);
+
+        ArrayAdapter<String> levelAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, PlayerProfile.CHESS_LEVELS);
+        if (actvChessLevel != null) actvChessLevel.setAdapter(levelAdapter);
+
+        // 4. Pre-fill Fields
+        String currentName = (profile != null && profile.getDisplayName() != null) ? profile.getDisplayName() : "";
+        if (currentName.isEmpty() && user != null && user.getDisplayName() != null) {
+            currentName = user.getDisplayName().trim();
+        }
+        if (currentName.isEmpty()) {
+            currentName = p.getString(KEY_PLAYER_NAME + "_" + userUid, "Guest");
+        }
+        if (etName != null) {
+            etName.setText(currentName);
+        }
+
+        String currentCountry = (profile != null && profile.getCountry() != null) ? profile.getCountry() : "";
+        if (currentCountry.isEmpty()) {
+            currentCountry = p.getString(KEY_PLAYER_COUNTRY + "_" + userUid, "");
+        }
+        if (actvCountry != null && !currentCountry.isEmpty()) {
+            actvCountry.setText(currentCountry, false);
+        }
+
+        String currentLevel = (profile != null && profile.getChessLevel() != null) ? profile.getChessLevel() : "";
+        if (currentLevel.isEmpty()) {
+            currentLevel = p.getString(KEY_PLAYER_LEVEL + "_" + userUid, "");
+        }
+        if (actvChessLevel != null && !currentLevel.isEmpty()) {
+            actvChessLevel.setText(currentLevel, false);
+        }
+
+        // Text change clears errors
+        if (etName != null) {
+            etName.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    if (tilName != null) tilName.setError(null);
+                    if (layoutError != null) layoutError.setVisibility(View.GONE);
+                }
+                @Override public void afterTextChanged(Editable s) {}
+            });
+        }
+        if (actvCountry != null) {
+            actvCountry.setOnItemClickListener((parent, view, position, id) -> {
+                if (tilCountry != null) tilCountry.setError(null);
+                if (layoutError != null) layoutError.setVisibility(View.GONE);
+            });
+        }
+        if (actvChessLevel != null) {
+            actvChessLevel.setOnItemClickListener((parent, view, position, id) -> {
+                if (tilChessLevel != null) tilChessLevel.setError(null);
+                if (layoutError != null) layoutError.setVisibility(View.GONE);
+            });
+        }
+
+        // Cancel / Close without saving any changes
+        if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
+        if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        // Save Profile Action
+        if (btnSave != null) {
+            btnSave.setOnClickListener(v -> {
+                String name = (etName != null && etName.getText() != null) ? etName.getText().toString().trim() : "";
+                if (name.isEmpty()) {
+                    if (tilName != null) tilName.setError("Player name is required");
+                    if (layoutError != null) {
+                        layoutError.setVisibility(View.VISIBLE);
+                        if (tvError != null) tvError.setText("Please enter your player name.");
+                    }
+                    if (etName != null) etName.requestFocus();
+                    return;
+                }
+                if (name.length() < 2) {
+                    if (tilName != null) tilName.setError("Name must be at least 2 characters");
+                    if (layoutError != null) {
+                        layoutError.setVisibility(View.VISIBLE);
+                        if (tvError != null) tvError.setText("Player name must be at least 2 characters long.");
+                    }
+                    if (etName != null) etName.requestFocus();
+                    return;
+                }
+                if (name.length() > 30) {
+                    if (tilName != null) tilName.setError("Name cannot exceed 30 characters");
+                    if (layoutError != null) {
+                        layoutError.setVisibility(View.VISIBLE);
+                        if (tvError != null) tvError.setText("Player name cannot exceed 30 characters.");
+                    }
+                    if (etName != null) etName.requestFocus();
+                    return;
+                }
+                if (tilName != null) tilName.setError(null);
+
+                String country = (actvCountry != null && actvCountry.getText() != null) ? actvCountry.getText().toString().trim() : "";
+                if (country.isEmpty()) {
+                    if (tilCountry != null) tilCountry.setError("Please select your country");
+                    if (layoutError != null) {
+                        layoutError.setVisibility(View.VISIBLE);
+                        if (tvError != null) tvError.setText("Please select your country.");
+                    }
+                    if (actvCountry != null) actvCountry.requestFocus();
+                    return;
+                }
+                if (tilCountry != null) tilCountry.setError(null);
+
+                String level = (actvChessLevel != null && actvChessLevel.getText() != null) ? actvChessLevel.getText().toString().trim() : "";
+                if (level.isEmpty()) {
+                    if (tilChessLevel != null) tilChessLevel.setError("Please select your chess level");
+                    if (layoutError != null) {
+                        layoutError.setVisibility(View.VISIBLE);
+                        if (tvError != null) tvError.setText("Please select your chess level.");
+                    }
+                    if (actvChessLevel != null) actvChessLevel.requestFocus();
+                    return;
+                }
+                if (tilChessLevel != null) tilChessLevel.setError(null);
+
+                // Update PlayerProfile
+                PlayerProfile currentProfile = AuthManager.getInstance().getCurrentProfile();
+                if (currentProfile == null) {
+                    currentProfile = new PlayerProfile(userUid, name, (user != null && !user.isAnonymous()) ? PlayerProfile.ACCOUNT_TYPE_GOOGLE : PlayerProfile.ACCOUNT_TYPE_GUEST);
+                }
+                currentProfile.setDisplayName(name);
+                currentProfile.setCountry(country);
+                currentProfile.setChessLevel(level);
+                currentProfile.setPlayerUid(finalUid);
+                currentProfile.setProfileCompleted(true);
+
+                // Persist locally
+                p.edit()
+                        .putBoolean(KEY_PROFILE_COMPLETED + "_" + userUid, true)
+                        .putString(KEY_PLAYER_UID + "_" + userUid, finalUid)
+                        .putString(KEY_PLAYER_NAME + "_" + userUid, name)
+                        .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
+                        .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
+                        .apply();
+
+                if (!currentProfile.isGoogleAccount()) {
+                    AuthManager.getInstance().backupGuestProfile(MainActivity.this, currentProfile);
+                }
+
+                // Persist to Cloud Firestore via AuthManager
+                AuthManager.getInstance().saveProfile(currentProfile, new AuthManager.ProfileCallback() {
+                    @Override
+                    public void onSuccess(PlayerProfile savedProfile) {
+                        mainHandler.post(() -> updateProfileUi(savedProfile));
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        // Local cache already updated, quiet offline fallback
+                    }
+                });
+
+                updateProfileUi(currentProfile);
+                Toast.makeText(MainActivity.this, "Profile updated successfully!", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+            });
+        }
+
+        if (layoutGoogle != null) {
+            layoutGoogle.setOnClickListener(v -> {
+                dialog.dismiss();
+                startGoogleSignIn();
+            });
+        }
+
+        if (btnLogout != null) {
+            btnLogout.setOnClickListener(v -> {
+                dialog.dismiss();
+                showLogoutDialog();
+            });
+        }
+
         showCustomDialog(dialog);
     }
 
