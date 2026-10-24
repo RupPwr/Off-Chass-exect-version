@@ -18,21 +18,21 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Realistic Physics-Based Shatter / Smash Animation Effect for Chess Piece Captures.
+ * Unified, consistent directional Shatter Animation for Chess Piece Captures.
  *
  * When an opponent piece is captured by Pawn, Knight, Bishop, Rook, Queen, or King,
  * the captured piece shatters into realistic geometric fragments that blast outward
- * along the attacker's attack momentum vector with natural angular spread, rotation,
- * gravity, and micro-spark particles.
+ * strictly in the direction of the attacking piece's momentum, calculated dynamically
+ * from the attack source and destination squares.
  *
+ * Fragments match the captured piece's actual appearance and design.
  * Designed with zero memory churn: pre-tessellated polygon shards, reusable offscreen bitmap,
- * and pre-allocated particle pools.
+ * reusable animator, and zero allocation during render frames.
  */
 public final class CaptureShatterEffect {
 
-    private static final int SHARD_COUNT = 14;
-    private static final int SPARK_COUNT = 10;
-    private static final long SHATTER_DURATION_MS = 380L;
+    private static final int SHARD_COUNT = 16;
+    private static final long SHATTER_DURATION_MS = 360L;
 
     private static class ShardModel {
         final Path localPath = new Path();
@@ -54,36 +54,32 @@ public final class CaptureShatterEffect {
 
     private static class ShardInstance {
         float originX, originY;
-        float vx, vy;
+        float forwardSpeed;
+        float lateralSpeed;
         float rotSpeed;
         float initialRot;
-        float speedMultiplier;
-    }
-
-    private static class SparkInstance {
-        float originX, originY;
-        float vx, vy;
-        float size;
-        int color;
     }
 
     private final List<ShardModel> shardModels = new ArrayList<>(SHARD_COUNT);
     private final ShardInstance[] shardInstances = new ShardInstance[SHARD_COUNT];
-    private final SparkInstance[] sparkInstances = new SparkInstance[SPARK_COUNT];
 
     private final Paint shardPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF shardDstRect = new RectF();
 
     private Bitmap pieceBitmap;
     private Canvas bitmapCanvas;
-    private ValueAnimator shatterAnimator;
+    private final ValueAnimator shatterAnimator;
 
     private boolean isActive = false;
     private float animProgress = 0f;
     private int shatteringSquare = -1;
     private char shatteredPiece = ChessGame.EMPTY;
     private float currentPieceSize = 0f;
+
+    private float attackDirX = 0f;
+    private float attackDirY = -1f;
+    private float normalX = 1f;
+    private float normalY = 0f;
 
     private final Random random = new Random();
     private Runnable onInvalidateListener;
@@ -93,9 +89,28 @@ public final class CaptureShatterEffect {
         for (int i = 0; i < SHARD_COUNT; i++) {
             shardInstances[i] = new ShardInstance();
         }
-        for (int i = 0; i < SPARK_COUNT; i++) {
-            sparkInstances[i] = new SparkInstance();
-        }
+
+        // Reusable ValueAnimator to guarantee zero allocations during rapid captures
+        shatterAnimator = ValueAnimator.ofFloat(0f, 1f);
+        shatterAnimator.setDuration(SHATTER_DURATION_MS);
+        shatterAnimator.setInterpolator(new DecelerateInterpolator(1.4f));
+        shatterAnimator.addUpdateListener(a -> {
+            animProgress = (float) a.getAnimatedValue();
+            if (onInvalidateListener != null) {
+                onInvalidateListener.run();
+            }
+        });
+        shatterAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                isActive = false;
+                shatteringSquare = -1;
+                shatteredPiece = ChessGame.EMPTY;
+                if (onInvalidateListener != null) {
+                    onInvalidateListener.run();
+                }
+            }
+        });
     }
 
     public void setOnInvalidateListener(Runnable listener) {
@@ -103,69 +118,77 @@ public final class CaptureShatterEffect {
     }
 
     /**
-     * Pre-tessellates a piece into 14 organic geometric shards covering crown, head,
-     * shoulders, torso, core, and base with zero gaps.
+     * Pre-tessellates a piece into 16 organic geometric shards covering crown, head,
+     * collar, torso, waist, and base with zero gaps.
      */
     private void initShardModels() {
-        // 0. Crown Top / Apex
-        shardModels.add(new ShardModel(0.50f, 0.12f,
-                0.42f, 0.05f, 0.58f, 0.05f, 0.64f, 0.20f, 0.50f, 0.22f, 0.36f, 0.20f));
+        // 0. Crown / Apex Left
+        shardModels.add(new ShardModel(0.46f, 0.14f,
+                0.50f, 0.05f, 0.38f, 0.16f, 0.50f, 0.20f));
 
-        // 1. Crown Left Tip
-        shardModels.add(new ShardModel(0.32f, 0.20f,
-                0.22f, 0.10f, 0.36f, 0.20f, 0.50f, 0.22f, 0.38f, 0.32f, 0.20f, 0.24f));
+        // 1. Crown / Apex Right
+        shardModels.add(new ShardModel(0.54f, 0.14f,
+                0.50f, 0.05f, 0.50f, 0.20f, 0.62f, 0.16f));
 
-        // 2. Crown Right Tip
-        shardModels.add(new ShardModel(0.68f, 0.20f,
-                0.78f, 0.10f, 0.80f, 0.24f, 0.62f, 0.32f, 0.50f, 0.22f, 0.64f, 0.20f));
+        // 2. Head Upper Left
+        shardModels.add(new ShardModel(0.37f, 0.23f,
+                0.38f, 0.16f, 0.24f, 0.22f, 0.36f, 0.32f, 0.50f, 0.20f));
 
-        // 3. Head Center Collar
-        shardModels.add(new ShardModel(0.50f, 0.32f,
-                0.38f, 0.32f, 0.50f, 0.22f, 0.62f, 0.32f, 0.57f, 0.42f, 0.43f, 0.42f));
+        // 3. Head Upper Right
+        shardModels.add(new ShardModel(0.63f, 0.23f,
+                0.50f, 0.20f, 0.62f, 0.16f, 0.76f, 0.22f, 0.64f, 0.32f));
 
-        // 4. Upper Left Shoulder
-        shardModels.add(new ShardModel(0.26f, 0.40f,
-                0.16f, 0.26f, 0.38f, 0.32f, 0.43f, 0.42f, 0.35f, 0.52f, 0.14f, 0.46f));
+        // 4. Head Center / Face
+        shardModels.add(new ShardModel(0.50f, 0.31f,
+                0.36f, 0.32f, 0.50f, 0.20f, 0.64f, 0.32f, 0.50f, 0.38f));
 
-        // 5. Upper Right Shoulder
-        shardModels.add(new ShardModel(0.74f, 0.40f,
-                0.84f, 0.26f, 0.86f, 0.46f, 0.65f, 0.52f, 0.57f, 0.42f, 0.62f, 0.32f));
+        // 5. Left Collar / Shoulder
+        shardModels.add(new ShardModel(0.28f, 0.34f,
+                0.24f, 0.22f, 0.16f, 0.38f, 0.34f, 0.44f, 0.36f, 0.32f));
 
-        // 6. Center Torso Core
-        shardModels.add(new ShardModel(0.50f, 0.48f,
-                0.43f, 0.42f, 0.57f, 0.42f, 0.54f, 0.56f, 0.46f, 0.56f));
+        // 6. Right Collar / Shoulder
+        shardModels.add(new ShardModel(0.72f, 0.34f,
+                0.64f, 0.32f, 0.66f, 0.44f, 0.84f, 0.38f, 0.76f, 0.22f));
 
-        // 7. Left Mid-Body
-        shardModels.add(new ShardModel(0.28f, 0.58f,
-                0.14f, 0.46f, 0.35f, 0.52f, 0.46f, 0.56f, 0.44f, 0.70f, 0.18f, 0.68f));
+        // 7. Chest Center Core
+        shardModels.add(new ShardModel(0.50f, 0.40f,
+                0.36f, 0.32f, 0.50f, 0.38f, 0.64f, 0.32f, 0.66f, 0.44f, 0.50f, 0.52f, 0.34f, 0.44f));
 
-        // 8. Right Mid-Body
-        shardModels.add(new ShardModel(0.72f, 0.58f,
-                0.86f, 0.46f, 0.82f, 0.68f, 0.56f, 0.70f, 0.54f, 0.56f, 0.65f, 0.52f));
+        // 8. Left Mid-Torso
+        shardModels.add(new ShardModel(0.26f, 0.50f,
+                0.16f, 0.38f, 0.18f, 0.58f, 0.36f, 0.62f, 0.34f, 0.44f));
 
-        // 9. Waist Core
-        shardModels.add(new ShardModel(0.50f, 0.63f,
-                0.46f, 0.56f, 0.54f, 0.56f, 0.56f, 0.70f, 0.44f, 0.70f));
+        // 9. Right Mid-Torso
+        shardModels.add(new ShardModel(0.74f, 0.50f,
+                0.66f, 0.44f, 0.64f, 0.62f, 0.82f, 0.58f, 0.84f, 0.38f));
 
-        // 10. Lower Waist Flange
-        shardModels.add(new ShardModel(0.50f, 0.76f,
-                0.18f, 0.68f, 0.44f, 0.70f, 0.56f, 0.70f, 0.82f, 0.68f, 0.75f, 0.82f, 0.25f, 0.82f));
+        // 10. Center Torso Core
+        shardModels.add(new ShardModel(0.50f, 0.55f,
+                0.34f, 0.44f, 0.50f, 0.52f, 0.66f, 0.44f, 0.64f, 0.62f, 0.50f, 0.66f, 0.36f, 0.62f));
 
-        // 11. Base Pedestal Left
-        shardModels.add(new ShardModel(0.24f, 0.88f,
-                0.10f, 0.94f, 0.25f, 0.82f, 0.40f, 0.82f, 0.38f, 0.94f));
+        // 11. Lower Waist / Flange
+        shardModels.add(new ShardModel(0.50f, 0.69f,
+                0.18f, 0.58f, 0.22f, 0.76f, 0.78f, 0.76f, 0.82f, 0.58f, 0.64f, 0.62f, 0.50f, 0.66f, 0.36f, 0.62f));
 
-        // 12. Base Pedestal Center
-        shardModels.add(new ShardModel(0.50f, 0.88f,
-                0.40f, 0.82f, 0.60f, 0.82f, 0.62f, 0.94f, 0.38f, 0.94f));
+        // 12. Base Top Left
+        shardModels.add(new ShardModel(0.34f, 0.81f,
+                0.22f, 0.76f, 0.14f, 0.86f, 0.50f, 0.86f, 0.50f, 0.76f));
 
-        // 13. Base Pedestal Right
-        shardModels.add(new ShardModel(0.76f, 0.88f,
-                0.60f, 0.82f, 0.75f, 0.82f, 0.90f, 0.94f, 0.62f, 0.94f));
+        // 13. Base Top Right
+        shardModels.add(new ShardModel(0.66f, 0.81f,
+                0.50f, 0.76f, 0.50f, 0.86f, 0.86f, 0.86f, 0.78f, 0.76f));
+
+        // 14. Base Pedestal Left
+        shardModels.add(new ShardModel(0.31f, 0.90f,
+                0.14f, 0.86f, 0.10f, 0.95f, 0.50f, 0.95f, 0.50f, 0.86f));
+
+        // 15. Base Pedestal Right
+        shardModels.add(new ShardModel(0.69f, 0.90f,
+                0.50f, 0.86f, 0.50f, 0.95f, 0.90f, 0.95f, 0.86f, 0.86f));
     }
 
     /**
-     * Triggers the realistic shatter smash animation.
+     * Triggers the consistent directional shatter animation.
      *
      * @param context Android context to load piece drawable
      * @param piece The captured chess piece character (e.g. 'p', 'N', 'Q')
@@ -183,8 +206,8 @@ public final class CaptureShatterEffect {
                         int capturedSquare, float pieceSize, float sqSize) {
         if (piece == ChessGame.EMPTY) return;
 
-        // Cancel previous animation if running
-        if (shatterAnimator != null && shatterAnimator.isRunning()) {
+        // Cancel running animator without triggering listener resets
+        if (shatterAnimator.isRunning()) {
             shatterAnimator.cancel();
         }
 
@@ -194,7 +217,7 @@ public final class CaptureShatterEffect {
         this.isActive = true;
         this.animProgress = 0f;
 
-        // 1. Prepare piece bitmap without allocations
+        // 1. Prepare piece bitmap without memory churn
         int bmpDim = Math.max(64, Math.round(pieceSize));
         if (pieceBitmap == null || pieceBitmap.getWidth() != bmpDim || pieceBitmap.getHeight() != bmpDim) {
             if (pieceBitmap != null && !pieceBitmap.isRecycled()) {
@@ -218,21 +241,18 @@ public final class CaptureShatterEffect {
             bitmapCanvas.drawText(String.valueOf(piece), bmpDim / 2f, bmpDim * 0.72f, glyphPaint);
         }
 
-        // 2. Calculate dynamic attack momentum vector from actual source & target coordinates
-        float dx = toX - fromX;
-        float dy = toY - fromY;
-        float dist = (float) Math.hypot(dx, dy);
-        float attackDirX = 0f;
-        float attackDirY = -1f; // default upward
-        if (dist > 0.001f) {
-            attackDirX = dx / dist;
-            attackDirY = dy / dist;
-        }
+        // 2. Dynamically calculate exact attack momentum vector from source to destination
+        float[] attackVec = calculateAttackVector(fromX, fromY, toX, toY);
+        this.attackDirX = attackVec[0];
+        this.attackDirY = attackVec[1];
 
-        boolean isWhitePiece = ChessGame.isWhite(piece);
-        int sparkColor = isWhitePiece ? Color.rgb(250, 245, 230) : Color.rgb(75, 85, 99);
+        // Perpendicular vector for natural lateral deflection
+        this.normalX = -this.attackDirY;
+        this.normalY = this.attackDirX;
 
-        // 3. Initialize physics for each of the 14 shards
+        float baseSpeed = sqSize * 2.75f;
+
+        // 3. Initialize physics for each fragment to blast forward along the attack vector
         for (int i = 0; i < SHARD_COUNT; i++) {
             ShardModel model = shardModels.get(i);
             ShardInstance inst = shardInstances[i];
@@ -240,123 +260,54 @@ public final class CaptureShatterEffect {
             inst.originX = toX + (model.centroidX - 0.5f) * pieceSize;
             inst.originY = toY + (model.centroidY - 0.5f) * pieceSize;
 
-            // Radial burst vector relative to piece center
-            float radialX = model.centroidX - 0.5f;
-            float radialY = model.centroidY - 0.5f;
+            // Forward speed is always positive, strictly along the attack momentum
+            float forwardVariation = 0.85f + 0.40f * random.nextFloat();
+            inst.forwardSpeed = baseSpeed * forwardVariation;
 
-            // Combine strong forward attack momentum with natural lateral radial spread
-            float combinedVx = attackDirX * 1.55f + radialX * 1.85f;
-            float combinedVy = attackDirY * 1.55f + radialY * 1.85f;
-            float combinedMag = (float) Math.hypot(combinedVx, combinedVy);
-            if (combinedMag > 0.001f) {
-                combinedVx /= combinedMag;
-                combinedVy /= combinedMag;
-            }
+            // Controlled lateral spray (natural ±25° cone spread from center line)
+            float lateralBias = (model.centroidX - 0.5f) * 1.1f + (random.nextFloat() - 0.5f) * 0.35f;
+            inst.lateralSpeed = baseSpeed * lateralBias * 0.42f;
 
-            float speedVariation = 0.85f + 0.45f * random.nextFloat();
-            float baseSpeed = sqSize * 2.6f * speedVariation;
-
-            inst.vx = combinedVx * baseSpeed;
-            inst.vy = combinedVy * baseSpeed;
-            inst.initialRot = (random.nextFloat() - 0.5f) * 40f;
-            inst.rotSpeed = (random.nextFloat() - 0.5f) * 540f; // Rapid dynamic rotation
-            inst.speedMultiplier = 1.0f + 0.3f * random.nextFloat();
+            inst.initialRot = (random.nextFloat() - 0.5f) * 25f;
+            inst.rotSpeed = (random.nextFloat() - 0.5f) * 560f; // Rapid dynamic spin
         }
 
-        // 4. Initialize micro spark / dust debris particles
-        for (int i = 0; i < SPARK_COUNT; i++) {
-            SparkInstance spark = sparkInstances[i];
-            spark.originX = toX + (random.nextFloat() - 0.5f) * pieceSize * 0.5f;
-            spark.originY = toY + (random.nextFloat() - 0.5f) * pieceSize * 0.5f;
-
-            // Wider fan-out for sparkles
-            float spreadAngle = (random.nextFloat() - 0.5f) * 1.6f;
-            float cos = (float) Math.cos(spreadAngle);
-            float sin = (float) Math.sin(spreadAngle);
-            float rotatedVx = attackDirX * cos - attackDirY * sin;
-            float rotatedVy = attackDirX * sin + attackDirY * cos;
-
-            float sparkSpeed = sqSize * (2.8f + 1.6f * random.nextFloat());
-            spark.vx = rotatedVx * sparkSpeed;
-            spark.vy = rotatedVy * sparkSpeed;
-            spark.size = sqSize * (0.04f + 0.035f * random.nextFloat());
-            spark.color = sparkColor;
-        }
-
-        // 5. Start smooth 60fps Decelerating ValueAnimator
-        shatterAnimator = ValueAnimator.ofFloat(0f, 1f);
-        shatterAnimator.setDuration(SHATTER_DURATION_MS);
-        shatterAnimator.setInterpolator(new DecelerateInterpolator(1.4f));
-        shatterAnimator.addUpdateListener(a -> {
-            animProgress = (float) a.getAnimatedValue();
-            if (onInvalidateListener != null) {
-                onInvalidateListener.run();
-            }
-        });
-        shatterAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                isActive = false;
-                shatteringSquare = -1;
-                shatteredPiece = ChessGame.EMPTY;
-                if (onInvalidateListener != null) {
-                    onInvalidateListener.run();
-                }
-            }
-        });
         shatterAnimator.start();
     }
 
     /**
-     * Renders all flying shards and micro-particles onto the chessboard canvas.
+     * Renders all flying shards onto the chessboard canvas.
      * Constrained within chessboard boundaries using clean clipping.
      */
     public void draw(Canvas canvas, float boardLeft, float boardTop, float boardSqSize) {
         if (!isActive || pieceBitmap == null || pieceBitmap.isRecycled()) return;
 
         float t = animProgress;
-        float gravity = boardSqSize * 0.40f * t * t;
+        float gravity = boardSqSize * 0.22f * t * t;
 
-        // Smooth fade-out: solid during impact, fades smoothly in second half
-        float alpha = t < 0.40f ? 1.0f : Math.max(0f, 1.0f - (t - 0.40f) / 0.60f);
+        // Clean linear fadeout: full opacity during impact shock, smooth fade in second half
+        float alpha = t < 0.45f ? 1.0f : Math.max(0f, 1.0f - (t - 0.45f) / 0.55f);
 
-        // Scale: slight expansion at impact shockwave, then gradual disintegration
-        float scale = t < 0.15f ? (1.0f + t * 0.6f) : Math.max(0.48f, 1.09f - (t - 0.15f) * 0.70f);
+        // Smooth natural reduction as fragments disintegrate in distance (no artificial shockwave bounce)
+        float scale = Math.max(0.65f, 1.0f - t * 0.35f);
 
         canvas.save();
         // Restrict all shatter particles to stay strictly inside the chessboard bounds
         canvas.clipRect(boardLeft, boardTop, boardLeft + 8f * boardSqSize, boardTop + 8f * boardSqSize);
 
-        // 1. Draw Micro Sparks / Impact Dust
-        if (alpha > 0.05f) {
-            sparkPaint.setStyle(Paint.Style.FILL);
-            for (int i = 0; i < SPARK_COUNT; i++) {
-                SparkInstance spark = sparkInstances[i];
-                float sparkT = Math.min(1f, t * 1.35f);
-                float curX = spark.originX + spark.vx * sparkT * (1f - 0.25f * sparkT);
-                float curY = spark.originY + spark.vy * sparkT * (1f - 0.25f * sparkT) + gravity * 0.8f;
-                float sparkAlpha = Math.max(0f, 1.0f - sparkT);
-
-                sparkPaint.setColor(spark.color);
-                sparkPaint.setAlpha((int) (sparkAlpha * 220));
-                float r = spark.size * (1f - 0.4f * sparkT);
-                canvas.drawCircle(curX, curY, r, sparkPaint);
-            }
-        }
-
-        // 2. Draw 14 Geometric Shards from Actual Captured Piece Texture
         shardPaint.setAlpha((int) (alpha * 255));
-        float bmpWidth = (float) pieceBitmap.getWidth();
-        float bmpHeight = (float) pieceBitmap.getHeight();
 
         for (int i = 0; i < SHARD_COUNT; i++) {
             ShardModel model = shardModels.get(i);
             ShardInstance inst = shardInstances[i];
 
-            // Shard flight with physics drag and gravity
-            float dragT = t * (1.0f - 0.32f * t) * inst.speedMultiplier;
-            float curX = inst.originX + inst.vx * dragT;
-            float curY = inst.originY + inst.vy * dragT + gravity;
+            // Shard flight strictly governed by attack momentum + lateral deflection
+            float dragT = t * (1.0f - 0.22f * t);
+            float forwardDist = inst.forwardSpeed * dragT;
+            float lateralDist = inst.lateralSpeed * dragT;
+
+            float curX = inst.originX + attackDirX * forwardDist + normalX * lateralDist;
+            float curY = inst.originY + attackDirY * forwardDist + normalY * lateralDist + gravity;
             float curRot = inst.initialRot + inst.rotSpeed * t;
 
             canvas.save();
@@ -364,7 +315,7 @@ public final class CaptureShatterEffect {
             canvas.rotate(curRot);
             canvas.scale(scale, scale);
 
-            // Shard path is centered at local (0, 0), matching model.centroid
+            // Shard path centered at local (0, 0)
             float shardPixelScale = currentPieceSize;
             canvas.scale(shardPixelScale, shardPixelScale);
             canvas.clipPath(model.localPath);
@@ -395,6 +346,29 @@ public final class CaptureShatterEffect {
 
     public boolean shouldHideStationaryPiece(int square, char pieceOnBoard) {
         return isActive && shatteringSquare == square && pieceOnBoard == shatteredPiece;
+    }
+
+    public static float[] calculateAttackVector(float fromX, float fromY, float toX, float toY) {
+        float dx = toX - fromX;
+        float dy = toY - fromY;
+        float dist = (float) Math.hypot(dx, dy);
+        if (dist > 0.001f) {
+            return new float[]{dx / dist, dy / dist};
+        } else {
+            return new float[]{0f, -1f};
+        }
+    }
+
+    public float getAttackDirX() {
+        return attackDirX;
+    }
+
+    public float getAttackDirY() {
+        return attackDirY;
+    }
+
+    public int getShardCount() {
+        return SHARD_COUNT;
     }
 
     public void cancel() {
