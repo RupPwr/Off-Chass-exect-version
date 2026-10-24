@@ -543,7 +543,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
                     app:iconSize="20dp"
-                    app:iconTint="@color/text_primary"
+                    app:iconTint="@color/gold_accent"
                     app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
                     app:strokeColor="@color/surface_card_border"
                     app:strokeWidth="1dp" />
@@ -808,7 +808,7 @@
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
                         app:iconSize="28dp"
-                        app:iconTint="@color/text_primary"
+                        app:iconTint="@color/gold_accent"
                         app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
                         app:strokeColor="@color/surface_card_border"
                         app:strokeWidth="1dp" />
