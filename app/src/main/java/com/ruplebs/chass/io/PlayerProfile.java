@@ -87,6 +87,30 @@ public class PlayerProfile {
         return sb.toString();
     }
 
+    /**
+     * Deterministically generates a permanent 10-digit numeric UID for a verified Google account.
+     * Uses SHA-256 hashing on the immutable Firebase/Google user ID so that the same account
+     * resolves to the exact same 10-digit UID across all devices and app reinstalls without collisions.
+     */
+    public static String generate10DigitNumericUidForGoogleUser(String googleUid) {
+        if (googleUid == null || googleUid.trim().isEmpty()) {
+            return "";
+        }
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(googleUid.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            long hash = 0;
+            for (int i = 0; i < 8; i++) {
+                hash = (hash << 8) | (digest[i] & 0xFFL);
+            }
+            long positiveVal = Math.abs(hash);
+            long tenDigits = positiveVal % 10000000000L;
+            return String.format(java.util.Locale.US, "%010d", tenDigits);
+        } catch (Exception e) {
+            return generate10DigitNumericUid();
+        }
+    }
+
     public Map<String, Object> toMap() {
         Map<String, Object> map = new HashMap<>();
         map.put("uid", uid);

@@ -306,6 +306,10 @@ public class AuthManager {
             name = name.substring(0, 50);
         }
 
+        String permanentUid = (mCurrentProfile != null && mCurrentProfile.getPlayerUid() != null && mCurrentProfile.getPlayerUid().length() == 10)
+                ? mCurrentProfile.getPlayerUid()
+                : PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid());
+
         if (mCurrentProfile == null) {
             mCurrentProfile = new PlayerProfile(user.getUid(), name, PlayerProfile.ACCOUNT_TYPE_GOOGLE);
         } else {
@@ -313,6 +317,13 @@ public class AuthManager {
             mCurrentProfile.setDisplayName(name);
             mCurrentProfile.setAccountType(PlayerProfile.ACCOUNT_TYPE_GOOGLE);
             mCurrentProfile.setUpdatedAt(System.currentTimeMillis());
+        }
+        mCurrentProfile.setPlayerUid(permanentUid);
+
+        if (mAppContext != null) {
+            mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putString("player_numeric_uid_" + user.getUid(), permanentUid)
+                    .apply();
         }
 
         saveProfile(mCurrentProfile, new ProfileCallback() {
@@ -356,6 +367,19 @@ public class AuthManager {
             if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
                 PlayerProfile profile = PlayerProfile.fromMap(user.getUid(), task.getResult().getData());
 
+                if (!user.isAnonymous()) {
+                    // Google Accounts: Ensure permanent 10-digit UID is assigned & persisted
+                    if (profile.getPlayerUid() == null || profile.getPlayerUid().length() != 10) {
+                        String googleUid = PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid());
+                        profile.setPlayerUid(googleUid);
+                        profile.setUpdatedAt(System.currentTimeMillis());
+                        saveProfile(profile, null);
+                    }
+                } else {
+                    // Guest Accounts: strictly no UID
+                    profile.setPlayerUid("");
+                }
+
                 // Check for season rollover (e.g., transition from 2026-H1 to 2026-H2)
                 String currentSeason = SeasonManager.getCurrentSeasonId();
                 if (!currentSeason.equals(profile.getCurrentSeasonId())) {
@@ -379,6 +403,11 @@ public class AuthManager {
                 }
 
                 PlayerProfile newProfile = new PlayerProfile(user.getUid(), displayName, accountType);
+                if (!user.isAnonymous()) {
+                    newProfile.setPlayerUid(PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid()));
+                } else {
+                    newProfile.setPlayerUid("");
+                }
                 saveProfile(newProfile, callback);
             }
         });
@@ -504,13 +533,10 @@ public class AuthManager {
         if (name == null || name.trim().isEmpty()) {
             name = buildGuestName(newUid);
         }
-        if (playerUid == null || playerUid.length() != 10) {
-            playerUid = PlayerProfile.generate10DigitNumericUid();
-            p.edit().putString(PREF_GUEST_PLAYER_UID, playerUid).apply();
-        }
 
+        // Guest accounts never have a UID
         PlayerProfile guest = new PlayerProfile(newUid, name, PlayerProfile.ACCOUNT_TYPE_GUEST);
-        guest.setPlayerUid(playerUid);
+        guest.setPlayerUid("");
         guest.setCountry(country);
         guest.setChessLevel(level);
         guest.setCurrentSeasonScore(rating);

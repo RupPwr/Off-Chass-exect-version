@@ -1864,37 +1864,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         LinearLayout layoutGoogle = dialog.findViewById(R.id.layoutProfileDialogGoogleLink);
         MaterialButton btnLogout = dialog.findViewById(R.id.btnProfileDialogLogout);
 
-        // 1. UID generation and preservation (strictly 10-digit numeric ID preserved)
-        String assignedUid = null;
-        if (profile != null && profile.getPlayerUid() != null && profile.getPlayerUid().length() == 10) {
-            assignedUid = profile.getPlayerUid();
-        }
-        if (assignedUid == null || assignedUid.isEmpty()) {
-            assignedUid = p.getString(KEY_PLAYER_UID + "_" + userUid, null);
-        }
-        if (assignedUid == null || assignedUid.length() != 10) {
-            assignedUid = PlayerProfile.generate10DigitNumericUid();
-            p.edit().putString(KEY_PLAYER_UID + "_" + userUid, assignedUid).apply();
-            if (profile != null) {
-                profile.setPlayerUid(assignedUid);
-            }
-        }
-        if (tvUid != null) {
-            tvUid.setText(assignedUid);
-        }
+        View layoutUidCard = dialog.findViewById(R.id.layoutProfileDialogUidCard);
+        View layoutGuestNotice = dialog.findViewById(R.id.layoutProfileDialogGuestUidNotice);
 
-        final String finalUid = assignedUid;
-        if (btnCopyUid != null) {
-            btnCopyUid.setOnClickListener(v -> {
-                android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                if (clipboard != null) {
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Player UID", finalUid));
-                    Toast.makeText(this, "Player UID copied: " + finalUid, Toast.LENGTH_SHORT).show();
-                }
-            });
-        }
-
-        // 2. Account Type & Score display
         boolean isGoogle = (profile != null && profile.isGoogleAccount()) || (user != null && !user.isAnonymous());
         if (ivVerified != null) ivVerified.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
         if (tvAccountType != null) {
@@ -1908,6 +1880,45 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         if (layoutGoogle != null) layoutGoogle.setVisibility(isGoogle ? View.GONE : View.VISIBLE);
         if (btnLogout != null) btnLogout.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
+
+        // 1. UID handling: ONLY for verified Google accounts. Strictly never generated for Guest accounts!
+        if (isGoogle && user != null) {
+            String assignedUid = null;
+            if (profile != null && profile.getPlayerUid() != null && profile.getPlayerUid().length() == 10) {
+                assignedUid = profile.getPlayerUid();
+            }
+            if (assignedUid == null || assignedUid.isEmpty()) {
+                assignedUid = p.getString(KEY_PLAYER_UID + "_" + user.getUid(), null);
+            }
+            if (assignedUid == null || assignedUid.length() != 10) {
+                assignedUid = PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid());
+                p.edit().putString(KEY_PLAYER_UID + "_" + user.getUid(), assignedUid).apply();
+                if (profile != null) {
+                    profile.setPlayerUid(assignedUid);
+                }
+            }
+
+            if (tvUid != null) {
+                tvUid.setText(assignedUid);
+            }
+            if (layoutUidCard != null) layoutUidCard.setVisibility(View.VISIBLE);
+            if (layoutGuestNotice != null) layoutGuestNotice.setVisibility(View.GONE);
+
+            final String finalUid = assignedUid;
+            if (btnCopyUid != null) {
+                btnCopyUid.setOnClickListener(v -> {
+                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Player UID", finalUid));
+                        Toast.makeText(this, "Player UID copied: " + finalUid, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        } else {
+            // Guest Account: Strictly no UID is generated or displayed
+            if (layoutUidCard != null) layoutUidCard.setVisibility(View.GONE);
+            if (layoutGuestNotice != null) layoutGuestNotice.setVisibility(View.VISIBLE);
+        }
 
         // 3. Setup Dropdown Adapters
         ArrayAdapter<String> countryAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, CountryData.COUNTRIES);
@@ -2029,25 +2040,30 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 }
                 if (tilChessLevel != null) tilChessLevel.setError(null);
 
-                // Update PlayerProfile
+                // Update PlayerProfile (UID is strictly NOT modified by user edits)
                 PlayerProfile currentProfile = AuthManager.getInstance().getCurrentProfile();
                 if (currentProfile == null) {
-                    currentProfile = new PlayerProfile(userUid, name, (user != null && !user.isAnonymous()) ? PlayerProfile.ACCOUNT_TYPE_GOOGLE : PlayerProfile.ACCOUNT_TYPE_GUEST);
+                    currentProfile = new PlayerProfile(userUid, name, isGoogle ? PlayerProfile.ACCOUNT_TYPE_GOOGLE : PlayerProfile.ACCOUNT_TYPE_GUEST);
                 }
                 currentProfile.setDisplayName(name);
                 currentProfile.setCountry(country);
                 currentProfile.setChessLevel(level);
-                currentProfile.setPlayerUid(finalUid);
                 currentProfile.setProfileCompleted(true);
 
                 // Persist locally
-                p.edit()
+                SharedPreferences.Editor editor = p.edit()
                         .putBoolean(KEY_PROFILE_COMPLETED + "_" + userUid, true)
-                        .putString(KEY_PLAYER_UID + "_" + userUid, finalUid)
                         .putString(KEY_PLAYER_NAME + "_" + userUid, name)
                         .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
-                        .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
-                        .apply();
+                        .putString(KEY_PLAYER_LEVEL + "_" + userUid, level);
+
+                if (isGoogle && user != null) {
+                    String existingUid = currentProfile.getPlayerUid();
+                    if (existingUid != null && existingUid.length() == 10) {
+                        editor.putString(KEY_PLAYER_UID + "_" + user.getUid(), existingUid);
+                    }
+                }
+                editor.apply();
 
                 if (!currentProfile.isGoogleAccount()) {
                     AuthManager.getInstance().backupGuestProfile(MainActivity.this, currentProfile);
@@ -2106,16 +2122,18 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (assignedUid == null || assignedUid.isEmpty()) {
             assignedUid = p.getString(KEY_PLAYER_UID + "_" + userUid, null);
         }
-        if (assignedUid == null || assignedUid.length() != 10) {
-            // Generate a fresh 10-digit numeric UID (supports leading zeroes e.g. "0123456789")
-            assignedUid = PlayerProfile.generate10DigitNumericUid();
-            // Store immediately in SharedPreferences so it is NEVER re-generated
-            p.edit().putString(KEY_PLAYER_UID + "_" + userUid, assignedUid).apply();
-            if (profile != null) {
-                profile.setPlayerUid(assignedUid);
+        if (user != null && !user.isAnonymous()) {
+            if (assignedUid == null || assignedUid.length() != 10) {
+                assignedUid = PlayerProfile.generate10DigitNumericUidForGoogleUser(userUid);
+                p.edit().putString(KEY_PLAYER_UID + "_" + userUid, assignedUid).apply();
+                if (profile != null) {
+                    profile.setPlayerUid(assignedUid);
+                }
             }
+            tvSetupPlayerUid.setText(assignedUid);
+        } else {
+            tvSetupPlayerUid.setText("Google Account Required");
         }
-        tvSetupPlayerUid.setText(assignedUid);
 
         // 2. Pre-fill Name (Preserves any typed text, or pre-fills from Google/Profile)
         String currentTyped = (etSetupPlayerName.getText() != null) ? etSetupPlayerName.getText().toString().trim() : "";

@@ -297,4 +297,34 @@ public class PlayerProfileTest {
         assertFalse(guest.isGoogleAccount());
         assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, guest.getAccountType());
     }
+
+    @Test
+    public void testGoogleUidDeterministicGeneration() {
+        String googleUid = "google_user_abc_12345";
+        String uid1 = PlayerProfile.generate10DigitNumericUidForGoogleUser(googleUid);
+        String uid2 = PlayerProfile.generate10DigitNumericUidForGoogleUser(googleUid);
+
+        assertNotNull(uid1);
+        assertEquals(10, uid1.length());
+        assertTrue(uid1.matches("\\d{10}"));
+        // Deterministic: multiple calls with same google user ID must return the EXACT same UID
+        assertEquals(uid1, uid2);
+    }
+
+    @Test
+    public void testDifferentGoogleUidsProduceDifferentUids() {
+        String uidA = PlayerProfile.generate10DigitNumericUidForGoogleUser("google_user_AAA");
+        String uidB = PlayerProfile.generate10DigitNumericUidForGoogleUser("google_user_BBB");
+
+        assertNotEquals(uidA, uidB);
+        assertEquals(10, uidA.length());
+        assertEquals(10, uidB.length());
+    }
+
+    @Test
+    public void testGuestProfileDefaultUidIsEmpty() {
+        PlayerProfile guest = new PlayerProfile("anon_123", "Guest #1234", PlayerProfile.ACCOUNT_TYPE_GUEST);
+        assertEquals("", guest.getPlayerUid());
+        assertFalse(guest.isGoogleAccount());
+    }
 }
