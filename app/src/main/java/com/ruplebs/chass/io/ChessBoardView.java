@@ -52,7 +52,6 @@ public final class ChessBoardView extends View {
     private final Paint pDot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pArrow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Map<Character, Drawable> pieceDrawables = new HashMap<>();
 
@@ -124,7 +123,6 @@ public final class ChessBoardView extends View {
         pLabel.setTextAlign(Paint.Align.CENTER);
 
         pArrow.setAntiAlias(true);
-        pShadow.setAntiAlias(true);
 
         loadPieceDrawables();
     }
@@ -425,7 +423,7 @@ public final class ChessBoardView extends View {
             drawPiece(canvas, piece, cx, cy, pieceSize);
         }
 
-        // 9. Draw Animating Moving Piece (lifted in 3D above board)
+        // 9. Draw Animating Moving Piece
         if (isAnimating && animPiece != ChessGame.EMPTY && animFromSq >= 0 && animToSq >= 0) {
             int fromR = animFromSq / 8;
             int fromC = animFromSq % 8;
@@ -444,12 +442,8 @@ public final class ChessBoardView extends View {
             float curX = startX + (endX - startX) * animFraction;
             float curY = startY + (endY - startY) * animFraction;
 
-            // Soft drop shadow beneath gliding piece
-            pShadow.setColor(Color.argb(85, 0, 0, 0));
-            canvas.drawCircle(curX, curY + sqSize * 0.22f, sqSize * 0.32f, pShadow);
-
-            // Scale up slightly to look lifted off the board
-            drawPiece(canvas, animPiece, curX, curY - sqSize * 0.06f, sqSize * 0.98f);
+            // Clean 2D piece movement with exact matching size and no artificial shadow or elevation offset
+            drawPiece(canvas, animPiece, curX, curY, pieceSize);
         }
     }
 
