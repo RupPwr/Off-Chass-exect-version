@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_card_rounded"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <!-- Header Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-black"
+            android:letterSpacing="0.04"
+            android:text="CHOOSE PIECES THEME"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/btnClosePiecesDialog"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:text="✕"
+            android:textColor="@color/text_secondary"
+            android:textSize="18sp" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="Select chess piece graphic style and details"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <!-- 1 Horizontal Row with 5 Piece Options -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- Option 0: Neo -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_nav_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece0White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White piece"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece0Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="3dp"
+                            android:contentDescription="Black piece"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece0"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Neo"
+                    android:textColor="@color/gold_accent"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Option 1: Classic -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece1White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White piece"
+                            android:src="@drawable/piece_knight_white" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece1Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="3dp"
+                            android:contentDescription="Black piece"
+                            android:src="@drawable/piece_queen_black" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece1"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Classic"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Option 2: Alpha -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece2White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White piece"
+                            android:src="@drawable/ola2_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece2Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="3dp"
+                            android:contentDescription="Black piece"
+                            android:src="@drawable/ola2_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece2"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Alpha"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Option 3: Woodcraft -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece3White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White piece"
+                            android:src="@drawable/wood_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece3Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="3dp"
+                            android:contentDescription="Black piece"
+                            android:src="@drawable/wood_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece3"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Wood"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Option 4: Obsidian -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece4White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White piece"
+                            android:src="@drawable/obsidian_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece4Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="3dp"
+                            android:contentDescription="Black piece"
+                            android:src="@drawable/obsidian_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece4"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Obsidian"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </HorizontalScrollView>
+
+</LinearLayout>

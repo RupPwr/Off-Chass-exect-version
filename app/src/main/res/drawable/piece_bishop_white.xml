@@ -1,54 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
-
-    <!-- ऊपर की गेंद -->
+    android:width="45dp"
+    android:height="45dp"
+    android:viewportWidth="45"
+    android:viewportHeight="45">
     <path
+        android:pathData="M 9,36 C 12.39,35.03 19.11,36.43 22.5,34 C 25.89,36.43 32.61,35.03 36,36 c 0,0 0.77,-5.7 -2.44,-9.99 C 31.06,22.77 26.5,20 22.5,20 C 18.5,20 13.94,22.77 11.44,26.01 C 8.23,30.3 9,36 9,36 z"
         android:fillColor="#FFFFFF"
-        android:strokeColor="#000000"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round"
-        android:pathData="M43.5,13 A6.5,6.5 0 1,1 56.5,13 A6.5,6.5 0 1,1 43.5,13 Z" />
-
-    <!-- मुख्य बॉडी (मिटर) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:strokeColor="#000000"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round"
-        android:pathData="M50,19.5 C58,29 70,39 70,53 C70,60 67,64 64,68 L36,68 C33,64 30,60 30,53 C30,39 42,29 50,19.5 Z" />
-
-    <!-- तिरछा कट -->
-    <path
-        android:strokeColor="#000000"
-        android:strokeWidth="2.5"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.5"
         android:strokeLineCap="round"
-        android:pathData="M54,30 L68,50" />
-
-    <!-- कॉलर -->
+        android:strokeLineJoin="round" />
     <path
+        android:pathData="m 15,14 c 1.5,-4 4,-6.5 7.5,-6.5 3.5,0 6,2.5 7.5,6.5 0,0 2,2.5 0,5 -2,2.5 -5,4 -7.5,4 -2.5,0 -5.5,-1.5 -7.5,-4 -2,-2.5 0,-5 0,-5 z"
         android:fillColor="#FFFFFF"
-        android:strokeColor="#000000"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round"
-        android:pathData="M34,68 H66 C69,68 69,75 66,75 H34 C31,75 31,68 34,68 Z" />
-
-    <!-- बेस का ऊपरी हिस्सा -->
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
     <path
+        android:pathData="m 22.5,5 a 1.5,1.5 0 1,1 -0.01,0 z"
         android:fillColor="#FFFFFF"
-        android:strokeColor="#000000"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round"
-        android:pathData="M38,75 H62 C62,81 66,84 72,86 V89 H28 V86 C34,84 38,81 38,75 Z" />
-
-    <!-- सबसे नीचे की प्लेट -->
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.2" />
     <path
-        android:fillColor="#FFFFFF"
-        android:strokeColor="#000000"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round"
-        android:pathData="M20,89 H80 C83,89 83,95 80,95 H20 C17,95 17,89 20,89 Z" />
+        android:pathData="M 17.5,26 L 27.5,26 M 15,30 L 30,30 M 20,10 L 25,15"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round" />
 </vector>

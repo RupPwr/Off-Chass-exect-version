@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.View;
+import android.view.ViewGroup;
 import android.content.Intent;
 import android.view.Window;
 import android.util.TypedValue;
@@ -65,6 +66,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private static final String KEY_SOUND = "sound_enabled";
     private static final String KEY_HAPTIC = "haptic_enabled";
     private static final String KEY_THEME = "board_theme";
+    private static final String KEY_PIECES_THEME = "pieces_theme";
     private static final String KEY_ANIMATIONS = "animations_enabled";
     private static final String KEY_ARROW = "arrow_enabled";
     private static final String KEY_ELO = "engine_elo";
@@ -229,12 +231,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private MaterialButton btnResign;
 
     // Settings Screen Views
-    private LinearLayout btnThemeGreen;
-    private LinearLayout btnThemeWalnut;
-    private LinearLayout btnThemeNavy;
-    private TextView tvLabelThemeGreen;
-    private TextView tvLabelThemeWalnut;
-    private TextView tvLabelThemeNavy;
+    private LinearLayout btnSelectBoardTheme;
+    private LinearLayout btnSelectPieceTheme;
+    private TextView tvSelectedBoardTheme;
+    private TextView tvSelectedPieceTheme;
+    private ThemePreviewBoardView themePreviewBoardView;
+    private int currentBoardThemeIndex = 0;
+    private int currentPieceThemeIndex = 0;
     private TextView tvSettingsEloLabel;
     private SeekBar sliderSettingsElo;
     private SwitchMaterial switchAnimations;
@@ -251,6 +254,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         boolean soundEnabled = prefs.getBoolean(KEY_SOUND, true);
         hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true);
         int themeIdx = prefs.getInt(KEY_THEME, 0);
+        int pieceIdx = prefs.getInt(KEY_PIECES_THEME, 0);
+        currentBoardThemeIndex = themeIdx;
+        currentPieceThemeIndex = pieceIdx;
         boolean animsEnabled = prefs.getBoolean(KEY_ANIMATIONS, true);
         boolean arrowEnabled = prefs.getBoolean(KEY_ARROW, false);
         engineElo = progressToElo(eloToProgress(prefs.getInt(KEY_ELO, 1400)));
@@ -270,11 +276,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         // Apply saved visual preferences to ChessBoardView
         chessBoardView.setThemeIndex(themeIdx);
+        chessBoardView.setPieceThemeIndex(pieceIdx);
         chessBoardView.setAnimationsEnabled(animsEnabled);
         chessBoardView.setShowTrajectoryArrow(arrowEnabled);
 
         // Sync settings UI switches and theme selector
-        syncSettingsUi(themeIdx, animsEnabled, arrowEnabled, soundEnabled, hapticEnabled);
+        syncSettingsUi(themeIdx, pieceIdx, animsEnabled, arrowEnabled, soundEnabled, hapticEnabled);
 
         // Preload match stats
         refreshStatsUi();
@@ -397,12 +404,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnResign = findViewById(R.id.btnResign);
 
         // Settings Screen Views
-        btnThemeGreen = findViewById(R.id.btnThemeGreen);
-        btnThemeWalnut = findViewById(R.id.btnThemeWalnut);
-        btnThemeNavy = findViewById(R.id.btnThemeNavy);
-        tvLabelThemeGreen = findViewById(R.id.tvLabelThemeGreen);
-        tvLabelThemeWalnut = findViewById(R.id.tvLabelThemeWalnut);
-        tvLabelThemeNavy = findViewById(R.id.tvLabelThemeNavy);
+        btnSelectBoardTheme = findViewById(R.id.btnSelectBoardTheme);
+        btnSelectPieceTheme = findViewById(R.id.btnSelectPieceTheme);
+        tvSelectedBoardTheme = findViewById(R.id.tvSelectedBoardTheme);
+        tvSelectedPieceTheme = findViewById(R.id.tvSelectedPieceTheme);
+        themePreviewBoardView = findViewById(R.id.themePreviewBoardView);
+
         tvSettingsEloLabel = findViewById(R.id.tvSettingsEloLabel);
         sliderSettingsElo = findViewById(R.id.sliderSettingsElo);
         switchAnimations = findViewById(R.id.switchAnimations);
@@ -445,9 +452,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
 
         // Settings Screen Controls
-        btnThemeGreen.setOnClickListener(v -> selectTheme(0));
-        btnThemeWalnut.setOnClickListener(v -> selectTheme(1));
-        btnThemeNavy.setOnClickListener(v -> selectTheme(2));
+        btnSelectBoardTheme.setOnClickListener(v -> showBoardSelectionDialog());
+        btnSelectPieceTheme.setOnClickListener(v -> showPieceSelectionDialog());
 
         sliderSettingsElo.setProgress(eloToProgress(engineElo));
         tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
@@ -612,31 +618,162 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         // Sound button removed from Home Screen top bar
     }
 
-    private void selectTheme(int index) {
+    private void selectBoardTheme(int index) {
+        currentBoardThemeIndex = index;
         chessBoardView.setThemeIndex(index);
         savePrefInt(KEY_THEME, index);
-        updateThemeButtonsUi(index);
+        if (themePreviewBoardView != null) {
+            themePreviewBoardView.setBoardThemeIndex(index);
+        }
+        if (tvSelectedBoardTheme != null && index >= 0 && index < ChessBoardView.THEME_NAMES.length) {
+            tvSelectedBoardTheme.setText(ChessBoardView.THEME_NAMES[index]);
+        }
     }
 
-    private void syncSettingsUi(int themeIdx, boolean anims, boolean arrow, boolean sound, boolean haptic) {
-        updateThemeButtonsUi(themeIdx);
+    private void selectPieceTheme(int index) {
+        currentPieceThemeIndex = index;
+        chessBoardView.setPieceThemeIndex(index);
+        savePrefInt(KEY_PIECES_THEME, index);
+        if (themePreviewBoardView != null) {
+            themePreviewBoardView.setPieceThemeIndex(index);
+        }
+        if (tvSelectedPieceTheme != null) {
+            tvSelectedPieceTheme.setText(PieceThemeManager.getThemeName(index));
+        }
+        updateUi();
+    }
+
+    private void syncSettingsUi(int themeIdx, int pieceIdx, boolean anims, boolean arrow, boolean sound, boolean haptic) {
+        if (tvSelectedBoardTheme != null && themeIdx >= 0 && themeIdx < ChessBoardView.THEME_NAMES.length) {
+            tvSelectedBoardTheme.setText(ChessBoardView.THEME_NAMES[themeIdx]);
+        }
+        if (tvSelectedPieceTheme != null) {
+            tvSelectedPieceTheme.setText(PieceThemeManager.getThemeName(pieceIdx));
+        }
+        if (themePreviewBoardView != null) {
+            themePreviewBoardView.setThemes(themeIdx, pieceIdx);
+        }
         switchAnimations.setChecked(anims);
         switchArrow.setChecked(arrow);
         switchSound.setChecked(sound);
         switchVibration.setChecked(haptic);
     }
 
-    private void updateThemeButtonsUi(int themeIdx) {
-        btnThemeGreen.setBackgroundResource(themeIdx == 0 ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
-        btnThemeWalnut.setBackgroundResource(themeIdx == 1 ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
-        btnThemeNavy.setBackgroundResource(themeIdx == 2 ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
+    private void showBoardSelectionDialog() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_select_board);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        TextView btnClose = dialog.findViewById(R.id.btnCloseBoardDialog);
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        int[] cardIds = {
+                R.id.cardBoardTheme0, R.id.cardBoardTheme1, R.id.cardBoardTheme2, R.id.cardBoardTheme3,
+                R.id.cardBoardTheme4, R.id.cardBoardTheme5, R.id.cardBoardTheme6, R.id.cardBoardTheme7
+        };
+        int[] miniIds = {
+                R.id.miniBoard0, R.id.miniBoard1, R.id.miniBoard2, R.id.miniBoard3,
+                R.id.miniBoard4, R.id.miniBoard5, R.id.miniBoard6, R.id.miniBoard7
+        };
+        int[] checkIds = {
+                R.id.ivCheckBoard0, R.id.ivCheckBoard1, R.id.ivCheckBoard2, R.id.ivCheckBoard3,
+                R.id.ivCheckBoard4, R.id.ivCheckBoard5, R.id.ivCheckBoard6, R.id.ivCheckBoard7
+        };
+        int[] nameIds = {
+                R.id.tvBoardName0, R.id.tvBoardName1, R.id.tvBoardName2, R.id.tvBoardName3,
+                R.id.tvBoardName4, R.id.tvBoardName5, R.id.tvBoardName6, R.id.tvBoardName7
+        };
 
         int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
         int inactiveColor = ContextCompat.getColor(this, R.color.text_secondary);
 
-        tvLabelThemeGreen.setTextColor(themeIdx == 0 ? activeColor : inactiveColor);
-        tvLabelThemeWalnut.setTextColor(themeIdx == 1 ? activeColor : inactiveColor);
-        tvLabelThemeNavy.setTextColor(themeIdx == 2 ? activeColor : inactiveColor);
+        for (int i = 0; i < 8; i++) {
+            final int index = i;
+            MiniBoardPatternView mini = dialog.findViewById(miniIds[i]);
+            if (mini != null) {
+                mini.setThemeIndex(i);
+                mini.setThemeSelected(i == currentBoardThemeIndex);
+            }
+
+            ImageView ivCheck = dialog.findViewById(checkIds[i]);
+            if (ivCheck != null) {
+                ivCheck.setVisibility(i == currentBoardThemeIndex ? View.VISIBLE : View.GONE);
+            }
+
+            TextView tvName = dialog.findViewById(nameIds[i]);
+            if (tvName != null) {
+                tvName.setTextColor(i == currentBoardThemeIndex ? activeColor : inactiveColor);
+            }
+
+            LinearLayout card = dialog.findViewById(cardIds[i]);
+            if (card != null) {
+                card.setBackgroundResource(i == currentBoardThemeIndex ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
+                card.setOnClickListener(v -> {
+                    selectBoardTheme(index);
+                    dialog.dismiss();
+                });
+            }
+        }
+
+        dialog.show();
+    }
+
+    private void showPieceSelectionDialog() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_select_pieces);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        TextView btnClose = dialog.findViewById(R.id.btnClosePiecesDialog);
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        int[] cardIds = {
+                R.id.cardPieceTheme0, R.id.cardPieceTheme1, R.id.cardPieceTheme2, R.id.cardPieceTheme3, R.id.cardPieceTheme4
+        };
+        int[] checkIds = {
+                R.id.ivCheckPiece0, R.id.ivCheckPiece1, R.id.ivCheckPiece2, R.id.ivCheckPiece3, R.id.ivCheckPiece4
+        };
+        int[] nameIds = {
+                R.id.tvPieceName0, R.id.tvPieceName1, R.id.tvPieceName2, R.id.tvPieceName3, R.id.tvPieceName4
+        };
+
+        int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
+        int inactiveColor = ContextCompat.getColor(this, R.color.text_secondary);
+
+        for (int i = 0; i < PieceThemeManager.THEME_COUNT; i++) {
+            final int index = i;
+            ImageView ivCheck = dialog.findViewById(checkIds[i]);
+            if (ivCheck != null) {
+                ivCheck.setVisibility(i == currentPieceThemeIndex ? View.VISIBLE : View.GONE);
+            }
+
+            TextView tvName = dialog.findViewById(nameIds[i]);
+            if (tvName != null) {
+                tvName.setTextColor(i == currentPieceThemeIndex ? activeColor : inactiveColor);
+            }
+
+            LinearLayout card = dialog.findViewById(cardIds[i]);
+            if (card != null) {
+                card.setBackgroundResource(i == currentPieceThemeIndex ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
+                card.setOnClickListener(v -> {
+                    selectPieceTheme(index);
+                    dialog.dismiss();
+                });
+            }
+        }
+
+        dialog.show();
     }
 
     private void refreshStatsUi() {
@@ -851,21 +988,15 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     public static int getPieceDrawableRes(char piece) {
-        switch (piece) {
-            case 'P': return R.drawable.neo_wp;
-            case 'p': return R.drawable.neo_bp;
-            case 'N': return R.drawable.neo_wn;
-            case 'n': return R.drawable.neo_bn;
-            case 'B': return R.drawable.neo_wb;
-            case 'b': return R.drawable.neo_bb;
-            case 'R': return R.drawable.neo_wr;
-            case 'r': return R.drawable.neo_br;
-            case 'Q': return R.drawable.neo_wq;
-            case 'q': return R.drawable.neo_bq;
-            case 'K': return R.drawable.neo_wk;
-            case 'k': return R.drawable.neo_bk;
-            default: return 0;
-        }
+        return PieceThemeManager.getDrawableRes(piece, PieceThemeManager.THEME_NEO);
+    }
+
+    public static int getPieceDrawableRes(char piece, int themeIndex) {
+        return PieceThemeManager.getDrawableRes(piece, themeIndex);
+    }
+
+    public int getPieceDrawableResForCurrentTheme(char piece) {
+        return PieceThemeManager.getDrawableRes(piece, currentPieceThemeIndex);
     }
 
     private void renderCapturedPieces(List<Character> pieces, LinearLayout row1, LinearLayout row2) {
@@ -882,7 +1013,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int count = pieces.size();
         for (int i = 0; i < count; i++) {
             char piece = pieces.get(i);
-            int resId = getPieceDrawableRes(piece);
+            int resId = getPieceDrawableResForCurrentTheme(piece);
             if (resId == 0) continue;
 
             ImageView iv = new ImageView(this);

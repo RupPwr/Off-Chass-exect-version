@@ -62,7 +62,8 @@ public final class ChessBoardView extends View {
 
     private boolean isFlipped = false;
     private boolean inputEnabled = true;
-    private int themeIndex = 0; // 0 = Tournament Green, 1 = Walnut Wood, 2 = Slate Navy
+    private int themeIndex = 0; // 0 to 7
+    private int pieceThemeIndex = 0; // 0 to 4
     private boolean animationsEnabled = true;
     private boolean showTrajectoryArrow = false;
 
@@ -76,12 +77,21 @@ public final class ChessBoardView extends View {
     private float animFraction = 1.0f;
     private ValueAnimator moveAnimator;
 
-    // Board theme colors
-    private static final int[][] THEMES = {
-            // Light, Dark, Border
-            {Color.rgb(238, 238, 210), Color.rgb(118, 150, 86), Color.rgb(75, 96, 55)},    // Tournament Green
-            {Color.rgb(240, 217, 181), Color.rgb(181, 136, 99), Color.rgb(138, 102, 73)},    // Walnut Wood
-            {Color.rgb(206, 210, 217), Color.rgb(77, 100, 117), Color.rgb(45, 60, 72)}      // Slate Navy
+    // Board theme colors (Light, Dark, Border)
+    public static final int[][] THEMES = {
+            {0xFFEEEED2, 0xFF769656, 0xFF4B6037}, // 0: Tournament Green
+            {0xFFF0D9B5, 0xFFB58863, 0xFF8A6649}, // 1: Walnut Wood
+            {0xFFCED2D9, 0xFF4D6475, 0xFF2D3C48}, // 2: Slate Navy
+            {0xFFE0E0E0, 0xFF616161, 0xFF424242}, // 3: Classic Charcoal
+            {0xFFE2E8F0, 0xFF3B82F6, 0xFF1E40AF}, // 4: Royal Blue
+            {0xFFFEE2E2, 0xFFC2410C, 0xFF9A3412}, // 5: Crimson Coral
+            {0xFFFEF3C7, 0xFFD97706, 0xFF92400E}, // 6: Amber Maple
+            {0xFF64748B, 0xFF1E293B, 0xFF0F172A}  // 7: Midnight Obsidian
+    };
+
+    public static final String[] THEME_NAMES = {
+            "Tournament", "Walnut", "Slate Navy", "Charcoal",
+            "Royal Blue", "Crimson", "Amber Maple", "Midnight"
     };
 
     public ChessBoardView(Context context) {
@@ -112,18 +122,13 @@ public final class ChessBoardView extends View {
 
     private void loadPieceDrawables() {
         Context c = getContext();
-        pieceDrawables.put('P', ContextCompat.getDrawable(c, R.drawable.neo_wp));
-        pieceDrawables.put('p', ContextCompat.getDrawable(c, R.drawable.neo_bp));
-        pieceDrawables.put('N', ContextCompat.getDrawable(c, R.drawable.neo_wn));
-        pieceDrawables.put('n', ContextCompat.getDrawable(c, R.drawable.neo_bn));
-        pieceDrawables.put('B', ContextCompat.getDrawable(c, R.drawable.neo_wb));
-        pieceDrawables.put('b', ContextCompat.getDrawable(c, R.drawable.neo_bb));
-        pieceDrawables.put('R', ContextCompat.getDrawable(c, R.drawable.neo_wr));
-        pieceDrawables.put('r', ContextCompat.getDrawable(c, R.drawable.neo_br));
-        pieceDrawables.put('Q', ContextCompat.getDrawable(c, R.drawable.neo_wq));
-        pieceDrawables.put('q', ContextCompat.getDrawable(c, R.drawable.neo_bq));
-        pieceDrawables.put('K', ContextCompat.getDrawable(c, R.drawable.neo_wk));
-        pieceDrawables.put('k', ContextCompat.getDrawable(c, R.drawable.neo_bk));
+        char[] pieces = {'P', 'p', 'N', 'n', 'B', 'b', 'R', 'r', 'Q', 'q', 'K', 'k'};
+        for (char p : pieces) {
+            Drawable d = PieceThemeManager.getDrawable(c, p, pieceThemeIndex);
+            if (d != null) {
+                pieceDrawables.put(p, d);
+            }
+        }
     }
 
     public void setGame(ChessGame game) {
@@ -166,6 +171,18 @@ public final class ChessBoardView extends View {
     public void setThemeIndex(int index) {
         if (index >= 0 && index < THEMES.length) {
             this.themeIndex = index;
+            invalidate();
+        }
+    }
+
+    public int getPieceThemeIndex() {
+        return pieceThemeIndex;
+    }
+
+    public void setPieceThemeIndex(int index) {
+        if (index >= 0 && index < PieceThemeManager.THEME_COUNT) {
+            this.pieceThemeIndex = index;
+            loadPieceDrawables();
             invalidate();
         }
     }

@@ -869,7 +869,7 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <!-- Board Theme Section -->
+                <!-- Board/Pieces Theme Section -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -881,7 +881,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Board Theme"
+                        android:text="Board/Pieces Theme"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -890,106 +890,140 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Select the visual appearance of the chessboard squares"
+                        android:text="Customize board appearance and chess piece style"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
-                    <!-- Themes Grid / Row -->
+                    <!-- Dropdown Options Row (Boards & Pieces) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
+                        android:baselineAligned="false"
                         android:orientation="horizontal">
 
-                        <!-- Theme 1: Tournament Green -->
+                        <!-- 1. Boards Dropdown Option -->
                         <LinearLayout
-                            android:id="@+id/btnThemeGreen"
+                            android:id="@+id/btnSelectBoardTheme"
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_nav_pill"
                             android:clickable="true"
                             android:focusable="true"
-                            android:gravity="center"
-                            android:orientation="vertical"
-                            android:padding="12dp">
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp">
 
-                            <View
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_theme_tournament" />
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:contentDescription="Boards"
+                                android:src="@drawable/ic_palette"
+                                app:tint="@color/gold_accent" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Boards"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvSelectedBoardTheme"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:text="Tournament"
+                                    android:textColor="@color/gold_accent"
+                                    android:textSize="10sp" />
+                            </LinearLayout>
 
                             <TextView
-                                android:id="@+id/tvLabelThemeGreen"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Tournament"
-                                android:textColor="@color/gold_accent"
-                                android:textSize="12sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <!-- Theme 2: Walnut Wood -->
-                        <LinearLayout
-                            android:id="@+id/btnThemeWalnut"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:layout_marginEnd="4dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_card_rounded"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center"
-                            android:orientation="vertical"
-                            android:padding="12dp">
-
-                            <View
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_theme_walnut" />
-
-                            <TextView
-                                android:id="@+id/tvLabelThemeWalnut"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Walnut"
+                                android:text="▼"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="12sp" />
+                                android:textSize="10sp" />
                         </LinearLayout>
 
-                        <!-- Theme 3: Slate Navy -->
+                        <!-- 2. Pieces Dropdown Option -->
                         <LinearLayout
-                            android:id="@+id/btnThemeNavy"
+                            android:id="@+id/btnSelectPieceTheme"
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
-                            android:background="@drawable/bg_card_rounded"
+                            android:background="@drawable/bg_nav_pill"
                             android:clickable="true"
                             android:focusable="true"
-                            android:gravity="center"
-                            android:orientation="vertical"
-                            android:padding="12dp">
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp">
 
-                            <View
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_theme_navy" />
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:contentDescription="Pieces"
+                                android:src="@drawable/ic_pawn"
+                                app:tint="@color/gold_accent" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Pieces"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvSelectedPieceTheme"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:text="Neo"
+                                    android:textColor="@color/gold_accent"
+                                    android:textSize="10sp" />
+                            </LinearLayout>
 
                             <TextView
-                                android:id="@+id/tvLabelThemeNavy"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Slate Navy"
+                                android:text="▼"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="12sp" />
+                                android:textSize="10sp" />
                         </LinearLayout>
+
                     </LinearLayout>
+
+                    <!-- Live 5 rows x 4 columns Preview Board -->
+                    <com.ruplebs.chass.io.ThemePreviewBoardView
+                        android:id="@+id/themePreviewBoardView"
+                        android:layout_width="168dp"
+                        android:layout_height="210dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="16dp" />
+
                 </LinearLayout>
 
                 <!-- AI Difficulty Preset Section -->
