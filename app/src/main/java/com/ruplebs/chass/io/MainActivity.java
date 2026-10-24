@@ -452,7 +452,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private void setupListeners() {
         // Top Bar Navigation
-        btnTopBack.setOnClickListener(v -> showScreen(SCREEN_HOME));
+        btnTopBack.setOnClickListener(v -> {
+            if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
+                showConfirmExitGameDialog();
+            } else {
+                showScreen(SCREEN_HOME);
+            }
+        });
         btnTopProfileAvatar.setOnClickListener(v -> showProfileDialog());
 
         // Bottom Navigation Bar
@@ -1599,6 +1605,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (currentScreen == SCREEN_PROFILE_SETUP) {
             Toast.makeText(this, "Please complete your profile to continue", Toast.LENGTH_SHORT).show();
             moveTaskToBack(true);
+        } else if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
+            showConfirmExitGameDialog();
         } else if (currentScreen != SCREEN_HOME) {
             showScreen(SCREEN_HOME);
         } else {
@@ -2242,6 +2250,32 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 });
             });
         });
+
+        showCustomDialog(dialog);
+    }
+
+    private void showConfirmExitGameDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_confirm_exit_game);
+
+        TextView btnClose = dialog.findViewById(R.id.btnCloseExitGame);
+        MaterialButton btnCancel = dialog.findViewById(R.id.btnCancelExitGame);
+        MaterialButton btnConfirm = dialog.findViewById(R.id.btnConfirmExitGame);
+
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (btnCancel != null) {
+            btnCancel.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (btnConfirm != null) {
+            btnConfirm.setOnClickListener(v -> {
+                dialog.dismiss();
+                showScreen(SCREEN_HOME);
+            });
+        }
 
         showCustomDialog(dialog);
     }
