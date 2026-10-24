@@ -18,6 +18,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.content.Intent;
 import android.view.Window;
+import android.view.Gravity;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -716,14 +718,38 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (switchVibration != null) switchVibration.setChecked(haptic);
     }
 
+    /**
+     * Standardizes dialog sizing, background, positioning, and responsive width
+     * across all devices (phones & tablets), matching the Profile Dialog styling.
+     */
+    private void setupDialogWindow(Dialog dialog) {
+        if (dialog == null) return;
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            int screenWidth = dm.widthPixels;
+            // 92% of screen width on phones, capped at 400dp on tablets
+            int targetWidth = (int) (screenWidth * 0.92f);
+            int maxWidth = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 400, dm);
+            int finalWidth = Math.min(targetWidth, maxWidth);
+
+            window.setLayout(finalWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setGravity(Gravity.CENTER);
+        }
+    }
+
+    private void showCustomDialog(Dialog dialog) {
+        if (isFinishing() || isDestroyed() || dialog == null) return;
+        setupDialogWindow(dialog);
+        dialog.setOnShowListener(d -> setupDialogWindow(dialog));
+        dialog.show();
+    }
+
     private void showBoardSelectionDialog() {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_select_board);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
 
         TextView btnClose = dialog.findViewById(R.id.btnCloseBoardDialog);
         if (btnClose != null) {
@@ -778,17 +804,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             }
         }
 
-        dialog.show();
+        showCustomDialog(dialog);
     }
 
     private void showPieceSelectionDialog() {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_select_pieces);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
 
         TextView btnClose = dialog.findViewById(R.id.btnClosePiecesDialog);
         if (btnClose != null) {
@@ -830,7 +852,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             }
         }
 
-        dialog.show();
+        showCustomDialog(dialog);
     }
 
     private void refreshStatsUi() {
@@ -1299,8 +1321,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_new_game);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+
+        TextView btnClose = dialog.findViewById(R.id.btnCloseNewGame);
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
         }
 
         RadioGroup rgMode = dialog.findViewById(R.id.rgMode);
@@ -1360,7 +1384,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             showScreen(SCREEN_GAME);
         });
 
-        dialog.show();
+        showCustomDialog(dialog);
     }
 
     private void showResignDialog() {
@@ -1394,9 +1418,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_promotion);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        }
 
         MaterialButton btnQueen = dialog.findViewById(R.id.btnPromoQueen);
         MaterialButton btnRook = dialog.findViewById(R.id.btnPromoRook);
@@ -1421,7 +1442,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         });
 
         dialog.setCancelable(false);
-        dialog.show();
+        showCustomDialog(dialog);
     }
 
     private void showGameOverDialog() {
@@ -1431,9 +1452,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_game_over);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        }
 
         TextView btnClose = dialog.findViewById(R.id.btnCloseGameOver);
         ImageView ivIcon = dialog.findViewById(R.id.ivGameOverIcon);
@@ -1572,7 +1590,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             });
         }
 
-        dialog.show();
+        showCustomDialog(dialog);
     }
 
     @Override
@@ -1802,9 +1820,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_profile);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        }
 
         PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
         TextView tvName = dialog.findViewById(R.id.tvProfileDialogName);
@@ -1861,7 +1876,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         });
 
         btnClose.setOnClickListener(v -> dialog.dismiss());
-        dialog.show();
+        showCustomDialog(dialog);
     }
 
     // ==========================================
@@ -2063,9 +2078,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_ai_setup);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        }
 
         RadioButton rbWhite = dialog.findViewById(R.id.rbAiDialogWhite);
         RadioButton rbBlack = dialog.findViewById(R.id.rbAiDialogBlack);
@@ -2115,7 +2127,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             showScreen(SCREEN_GAME);
         });
 
-        dialog.show();
+        showCustomDialog(dialog);
     }
 
     private void updateHomeAiSubtitle() {
@@ -2192,12 +2204,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_logout);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        }
 
         TextView tvTitle = dialog.findViewById(R.id.tvLogoutTitle);
         TextView tvMsg = dialog.findViewById(R.id.tvLogoutMessage);
+        TextView btnClose = dialog.findViewById(R.id.btnCloseLogout);
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
         MaterialButton btnCancel = dialog.findViewById(R.id.btnCancelLogout);
         MaterialButton btnConfirm = dialog.findViewById(R.id.btnConfirmLogout);
 
@@ -2208,6 +2221,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             Toast.makeText(MainActivity.this, "Switched to Guest Account", Toast.LENGTH_SHORT).show();
         });
 
-        dialog.show();
+        showCustomDialog(dialog);
     }
 }

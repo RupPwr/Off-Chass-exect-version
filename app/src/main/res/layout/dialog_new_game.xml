@@ -1,179 +1,292 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bg_card_rounded"
-    android:orientation="vertical"
-    android:padding="22dp">
+    android:layout_height="wrap_content">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFamily="sans-serif-black"
-        android:letterSpacing="0.04"
-        android:text="START NEW GAME"
-        android:textColor="@color/text_primary"
-        android:textSize="18sp" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Select game mode and AI difficulty"
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp" />
-
-    <!-- Mode Selection -->
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Game Mode"
-        android:textColor="@color/gold_accent"
-        android:textSize="12sp"
-        android:textStyle="bold" />
-
-    <RadioGroup
-        android:id="@+id/rgMode"
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp">
-
-        <RadioButton
-            android:id="@+id/rbPcVsPlayer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="Play vs Computer"
-            android:textColor="@color/text_primary"
-            android:buttonTint="@color/gold_accent" />
-
-        <RadioButton
-            android:id="@+id/rbTwoPlayer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Two Players (Pass &amp; Play)"
-            android:textColor="@color/text_primary"
-            android:buttonTint="@color/gold_accent" />
-    </RadioGroup>
-
-    <!-- Side Selection Layout (Visible for PC vs Player) -->
-    <LinearLayout
-        android:id="@+id/layoutSideSelect"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Your Side"
-            android:textColor="@color/gold_accent"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <RadioGroup
-            android:id="@+id/rgSide"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/rbSideWhite"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="White"
-                android:textColor="@color/text_primary"
-                android:buttonTint="@color/gold_accent" />
-
-            <RadioButton
-                android:id="@+id/rbSideBlack"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:text="Black"
-                android:textColor="@color/text_primary"
-                android:buttonTint="@color/gold_accent" />
-        </RadioGroup>
-    </LinearLayout>
-
-    <!-- AI Elo Slider Layout -->
-    <LinearLayout
-        android:id="@+id/layoutEloSelect"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="vertical">
+        android:background="@drawable/bg_card_rounded"
+        android:fillViewport="true"
+        android:overScrollMode="ifContentScrolls"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:padding="22dp">
 
-            <TextView
-                android:layout_width="0dp"
+            <!-- Header Row with Title and Close Button -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="AI Elo Rating"
-                android:textColor="@color/gold_accent"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.04"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="START NEW GAME"
+                        android:textColor="@color/text_primary"
+                        android:textSize="17sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="Select game mode and AI difficulty"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btnCloseNewGame"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:text="✕"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="16dp"
+                android:background="@color/surface_card_border" />
+
+            <!-- Mode Selection -->
             <TextView
-                android:id="@+id/tvDialogEloValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1400 Elo — Intermediate"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-black"
+                android:letterSpacing="0.05"
+                android:text="GAME MODE"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+
+            <RadioGroup
+                android:id="@+id/rgMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp">
+
+                <RadioButton
+                    android:id="@+id/rbPcVsPlayer"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="@drawable/bg_chip"
+                    android:buttonTint="@color/gold_accent"
+                    android:checked="true"
+                    android:fontFamily="sans-serif-bold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:singleLine="true"
+                    android:text="Play vs Computer"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+
+                <RadioButton
+                    android:id="@+id/rbTwoPlayer"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_chip"
+                    android:buttonTint="@color/gold_accent"
+                    android:fontFamily="sans-serif-bold"
+                    android:gravity="center_vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:singleLine="true"
+                    android:text="Two Players (Pass &amp; Play)"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+            </RadioGroup>
+
+            <!-- Side Selection Layout (Visible for PC vs Player) -->
+            <LinearLayout
+                android:id="@+id/layoutSideSelect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-black"
+                    android:letterSpacing="0.05"
+                    android:text="PLAY AS"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <RadioGroup
+                    android:id="@+id/rgSide"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rbSideWhite"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip"
+                        android:buttonTint="@color/gold_accent"
+                        android:checked="true"
+                        android:fontFamily="sans-serif-bold"
+                        android:gravity="center_vertical"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:singleLine="true"
+                        android:text="White"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <RadioButton
+                        android:id="@+id/rbSideBlack"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip"
+                        android:buttonTint="@color/gold_accent"
+                        android:fontFamily="sans-serif-bold"
+                        android:gravity="center_vertical"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:singleLine="true"
+                        android:text="Black"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <!-- AI Elo Slider Layout -->
+            <LinearLayout
+                android:id="@+id/layoutEloSelect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.05"
+                        android:text="AI DIFFICULTY"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+
+                    <!-- Selected Elo Value Badge -->
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_chip"
+                        android:paddingStart="10dp"
+                        android:paddingTop="5dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="5dp">
+
+                        <TextView
+                            android:id="@+id/tvDialogEloValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-black"
+                            android:singleLine="true"
+                            android:text="1400 Elo — Intermediate"
+                            android:textColor="@color/gold_accent"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/sliderDialogElo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:max="20"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:progress="13"
+                    android:progressTint="@color/gold_accent"
+                    android:splitTrack="false"
+                    android:thumbTint="@color/gold_accent" />
+            </LinearLayout>
+
+            <!-- Dialog Action Buttons -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCancelNewGame"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/surface_elevated"
+                    android:fontFamily="sans-serif-bold"
+                    android:singleLine="true"
+                    android:text="Cancel"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    app:cornerRadius="@dimen/corner_radius_button"
+                    app:strokeColor="@color/surface_card_border"
+                    app:strokeWidth="1dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnConfirmNewGame"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1.4"
+                    android:backgroundTint="@color/gold_accent"
+                    android:fontFamily="sans-serif-black"
+                    android:singleLine="true"
+                    android:text="Start Game"
+                    android:textAllCaps="false"
+                    android:textColor="@color/bg_dark"
+                    android:textSize="14sp"
+                    app:cornerRadius="@dimen/corner_radius_button"
+                    app:icon="@drawable/ic_play_arrow"
+                    app:iconTint="@color/bg_dark" />
+            </LinearLayout>
+
         </LinearLayout>
-
-        <SeekBar
-            android:id="@+id/sliderDialogElo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:max="20"
-            android:progress="13"
-            android:progressTint="@color/gold_accent"
-            android:thumbTint="@color/gold_accent" />
-    </LinearLayout>
-
-    <!-- Dialog Action Buttons -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:gravity="end"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCancelNewGame"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Cancel"
-            android:textColor="@color/text_secondary" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnConfirmNewGame"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:backgroundTint="@color/gold_accent"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:singleLine="true"
-            android:text="Start Game"
-            android:textAllCaps="false"
-            android:textColor="@color/bg_dark"
-            android:textStyle="bold"
-            app:cornerRadius="@dimen/corner_radius_button" />
-    </LinearLayout>
-
-</LinearLayout>
+    </ScrollView>
+</FrameLayout>
