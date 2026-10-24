@@ -37,12 +37,14 @@ public class PlayerProfile {
     private int totalWins;
     private int totalLosses;
     private int totalDraws;
+    private String avatarId;
 
     public PlayerProfile() {
         this.uid = "";
         this.displayName = "Guest";
         this.accountType = ACCOUNT_TYPE_GUEST;
         this.playerUid = "";
+        this.avatarId = AvatarManager.DEFAULT_AVATAR;
         this.country = "";
         this.chessLevel = "";
         this.profileCompleted = false;
@@ -62,6 +64,7 @@ public class PlayerProfile {
         this.displayName = (name.length() > 50) ? name.substring(0, 50) : name;
         this.accountType = (accountType != null) ? accountType : ACCOUNT_TYPE_GUEST;
         this.playerUid = "";
+        this.avatarId = AvatarManager.DEFAULT_AVATAR;
         this.country = "";
         this.chessLevel = "";
         this.profileCompleted = false;
@@ -127,6 +130,7 @@ public class PlayerProfile {
         map.put("totalWins", totalWins);
         map.put("totalLosses", totalLosses);
         map.put("totalDraws", totalDraws);
+        map.put("avatarId", getAvatarId());
         return map;
     }
 
@@ -147,6 +151,9 @@ public class PlayerProfile {
 
         Object pUidObj = map.get("playerUid");
         profile.playerUid = (pUidObj != null) ? String.valueOf(pUidObj) : "";
+
+        Object avatarObj = map.get("avatarId");
+        profile.avatarId = (avatarObj != null) ? AvatarManager.sanitizeAvatarId(String.valueOf(avatarObj)) : AvatarManager.DEFAULT_AVATAR;
 
         Object countryObj = map.get("country");
         profile.country = (countryObj != null) ? String.valueOf(countryObj) : "";
@@ -234,4 +241,12 @@ public class PlayerProfile {
 
     public int getTotalDraws() { return totalDraws; }
     public void setTotalDraws(int totalDraws) { this.totalDraws = totalDraws; }
+
+    public String getAvatarId() {
+        return (avatarId != null && !avatarId.isEmpty()) ? avatarId : AvatarManager.DEFAULT_AVATAR;
+    }
+
+    public void setAvatarId(String avatarId) {
+        this.avatarId = AvatarManager.sanitizeAvatarId(avatarId);
+    }
 }

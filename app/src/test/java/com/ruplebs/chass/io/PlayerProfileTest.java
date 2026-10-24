@@ -433,4 +433,53 @@ public class PlayerProfileTest {
             assertNotEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, item.getAccountType());
         }
     }
+
+    @Test
+    public void testAvatarManagerRegistryHasAll9Avatars() {
+        java.util.List<AvatarManager.AvatarInfo> avatars = AvatarManager.getAllAvatars();
+        assertEquals(9, avatars.size());
+
+        String[] expectedIds = {
+                AvatarManager.AVATAR_LION,
+                AvatarManager.AVATAR_BEAR,
+                AvatarManager.AVATAR_CAT,
+                AvatarManager.AVATAR_DOG,
+                AvatarManager.AVATAR_FOX,
+                AvatarManager.AVATAR_OWL,
+                AvatarManager.AVATAR_PANDA,
+                AvatarManager.AVATAR_PENGUIN,
+                AvatarManager.AVATAR_RABBIT
+        };
+
+        for (String id : expectedIds) {
+            assertTrue("Expected valid avatar id: " + id, AvatarManager.isValidAvatarId(id));
+            assertNotNull(AvatarManager.getAvatarDisplayName(id));
+            assertNotNull(AvatarManager.getAvatarTitle(id));
+        }
+
+        // Test invalid fallback
+        assertFalse(AvatarManager.isValidAvatarId("invalid_dragon"));
+        assertEquals(AvatarManager.DEFAULT_AVATAR, AvatarManager.sanitizeAvatarId("invalid_dragon"));
+        assertEquals(AvatarManager.DEFAULT_AVATAR, AvatarManager.sanitizeAvatarId(null));
+    }
+
+    @Test
+    public void testPlayerProfileAvatarPersistenceAndRoundTrip() {
+        PlayerProfile profile = new PlayerProfile("user_p1", "LionKing", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        assertEquals(AvatarManager.DEFAULT_AVATAR, profile.getAvatarId());
+
+        profile.setAvatarId(AvatarManager.AVATAR_FOX);
+        assertEquals(AvatarManager.AVATAR_FOX, profile.getAvatarId());
+
+        Map<String, Object> map = profile.toMap();
+        assertEquals(AvatarManager.AVATAR_FOX, map.get("avatarId"));
+
+        PlayerProfile restored = PlayerProfile.fromMap("user_p1", map);
+        assertEquals(AvatarManager.AVATAR_FOX, restored.getAvatarId());
+
+        // Test invalid avatar in map falls back to default
+        map.put("avatarId", "unknown_monster");
+        PlayerProfile fallback = PlayerProfile.fromMap("user_p1", map);
+        assertEquals(AvatarManager.DEFAULT_AVATAR, fallback.getAvatarId());
+    }
 }

@@ -1,0 +1,16 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#831843"/><stop offset="1" stop-color="#f9a8d4"/></linearGradient></defs>
+<rect width="512" height="512" fill="url(#g)"/>
+<g transform="translate(0.0 21.8)">
+<ellipse cx="202" cy="140" rx="31" ry="82" fill="#f3f4f6" transform="rotate(-8 202 140)"/>
+<ellipse cx="310" cy="140" rx="31" ry="82" fill="#f3f4f6" transform="rotate(8 310 140)"/>
+<ellipse cx="203" cy="148" rx="15" ry="62" fill="#f9a8d4" transform="rotate(-8 203 148)"/>
+<ellipse cx="309" cy="148" rx="15" ry="62" fill="#f9a8d4" transform="rotate(8 309 148)"/>
+<ellipse cx="256" cy="305" rx="115" ry="105" fill="#f3f4f6"/>
+<circle cx="210" cy="285" r="14" fill="#111"/><circle cx="214" cy="280" r="4.2" fill="#fff"/><circle cx="302" cy="285" r="14" fill="#111"/><circle cx="306" cy="280" r="4.2" fill="#fff"/>
+<ellipse cx="256" cy="318" rx="14" ry="10" fill="#ec4899"/>
+<path d="M256 328 L256 345 M232 352 Q256 366 256 345 Q256 366 280 352" fill="none" stroke="#6b7280" stroke-width="5" stroke-linecap="round"/>
+<rect x="244" y="352" width="24" height="26" rx="5" fill="#fff" stroke="#9ca3af" stroke-width="3"/>
+<circle cx="180" cy="320" r="20" fill="#fecdd3" opacity=".7"/><circle cx="332" cy="320" r="20" fill="#fecdd3" opacity=".7"/>
+</g>
+</svg>

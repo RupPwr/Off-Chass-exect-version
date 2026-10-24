@@ -58,19 +58,43 @@
                 android:orientation="vertical">
 
                 <FrameLayout
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:background="@drawable/bg_avatar_circle">
+                    android:id="@+id/btnProfileDialogAvatarContainer"
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
+                    android:background="@drawable/bg_avatar_circle"
+                    android:clickable="true"
+                    android:focusable="true">
 
                     <ImageView
                         android:id="@+id/ivProfileDialogAvatar"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
                         android:layout_gravity="center"
-                        android:contentDescription="Avatar"
-                        android:src="@drawable/ic_person"
+                        android:padding="3dp"
+                        android:scaleType="fitCenter"
+                        android:contentDescription="Profile Photo" />
+
+                    <ImageView
+                        android:id="@+id/ivProfileDialogAvatarBadge"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="bottom|end"
+                        android:background="@drawable/bg_badge_circle"
+                        android:padding="4dp"
+                        android:contentDescription="Edit Photo"
+                        android:src="@drawable/ic_edit"
                         app:tint="@color/gold_accent" />
                 </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvProfileDialogChangePhotoHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Tap photo to change"
+                    android:textColor="@color/gold_accent"
+                    android:textSize="11sp" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"

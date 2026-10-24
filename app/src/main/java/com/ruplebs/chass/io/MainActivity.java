@@ -37,6 +37,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
@@ -88,6 +89,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private static final String KEY_PLAYER_LEVEL = "player_level";
     private static final String KEY_PLAYER_NAME = "player_name";
     private static final String KEY_PLAYER_RATING = "player_elo_rating";
+    private static final String KEY_PLAYER_AVATAR = "player_avatar";
 
     public static final int MIN_ELO = 100;
     public static final int MAX_ELO = 2100;
@@ -139,6 +141,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private ImageView ivBrandIcon;
     private TextView tvAppTitle;
     private FrameLayout btnTopProfileAvatar;
+    private ImageView ivTopProfileAvatarIcon;
 
     // Bottom Navigation Bar Views
     private LinearLayout bottomNavigationBar;
@@ -331,6 +334,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         ivBrandIcon = findViewById(R.id.ivBrandIcon);
         tvAppTitle = findViewById(R.id.tvAppTitle);
         btnTopProfileAvatar = findViewById(R.id.btnTopProfileAvatar);
+        ivTopProfileAvatarIcon = findViewById(R.id.ivTopProfileAvatarIcon);
+        String initialAvatar = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(KEY_PLAYER_AVATAR + "_guest", AvatarManager.DEFAULT_AVATAR);
+        if (ivTopProfileAvatarIcon != null) {
+            AvatarManager.loadAvatarIntoImageView(this, initialAvatar, ivTopProfileAvatarIcon, 72);
+        }
 
         // Bottom Navigation Bar
         bottomNavigationBar = findViewById(R.id.bottomNavigationBar);
@@ -1819,11 +1828,20 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             tvStickyUserStatus.setText("Playing in Season " + profile.getCurrentSeasonId());
         }
 
-        // Persist actual Elo rating locally in SharedPreferences for offline and restart safety
+        if (ivTopProfileAvatarIcon != null) {
+            AvatarManager.loadAvatarIntoImageView(this, profile.getAvatarId(), ivTopProfileAvatarIcon, 72);
+        }
+
+        // Persist actual Elo rating and avatar locally in SharedPreferences for offline and restart safety
         FirebaseUser user = AuthManager.getInstance().getCurrentUser();
         if (user != null) {
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                     .putLong(KEY_PLAYER_RATING + "_" + user.getUid(), profile.getCurrentSeasonScore())
+                    .putString(KEY_PLAYER_AVATAR + "_" + user.getUid(), profile.getAvatarId())
+                    .apply();
+        } else {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                    .putString(KEY_PLAYER_AVATAR + "_guest", profile.getAvatarId())
                     .apply();
         }
         if (!profile.isGoogleAccount()) {
@@ -1843,11 +1861,48 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         // View bindings
         TextView btnClose = dialog.findViewById(R.id.btnCloseProfileDialog);
+        FrameLayout btnAvatarContainer = dialog.findViewById(R.id.btnProfileDialogAvatarContainer);
+        ImageView ivAvatar = dialog.findViewById(R.id.ivProfileDialogAvatar);
+        TextView tvChangePhotoHint = dialog.findViewById(R.id.tvProfileDialogChangePhotoHint);
         ImageView ivVerified = dialog.findViewById(R.id.ivProfileDialogVerified);
         TextView tvAccountType = dialog.findViewById(R.id.tvProfileDialogAccountType);
         TextView tvScore = dialog.findViewById(R.id.tvProfileDialogScore);
         TextView tvUid = dialog.findViewById(R.id.tvProfileDialogUid);
         ImageButton btnCopyUid = dialog.findViewById(R.id.btnProfileDialogCopyUid);
+
+        String currentAvatarId = (profile != null && profile.getAvatarId() != null)
+                ? profile.getAvatarId()
+                : p.getString(KEY_PLAYER_AVATAR + "_" + userUid, AvatarManager.DEFAULT_AVATAR);
+        final String[] activeAvatarId = new String[] { currentAvatarId };
+
+        if (ivAvatar != null) {
+            AvatarManager.loadAvatarIntoImageView(this, activeAvatarId[0], ivAvatar, 160);
+        }
+
+        View.OnClickListener openPicker = v -> {
+            showAvatarSelectionDialog(activeAvatarId[0], selectedId -> {
+                activeAvatarId[0] = selectedId;
+                if (ivAvatar != null) {
+                    AvatarManager.loadAvatarIntoImageView(MainActivity.this, selectedId, ivAvatar, 160);
+                }
+                // Persist immediately on avatar picker Save
+                p.edit().putString(KEY_PLAYER_AVATAR + "_" + userUid, selectedId).apply();
+                PlayerProfile currentP = AuthManager.getInstance().getCurrentProfile();
+                if (currentP != null) {
+                    currentP.setAvatarId(selectedId);
+                    updateProfileUi(currentP);
+                    if (!currentP.isGoogleAccount()) {
+                        AuthManager.getInstance().backupGuestProfile(MainActivity.this, currentP);
+                    } else {
+                        AuthManager.getInstance().saveProfile(currentP, null);
+                    }
+                }
+            });
+        };
+
+        if (btnAvatarContainer != null) btnAvatarContainer.setOnClickListener(openPicker);
+        if (ivAvatar != null) ivAvatar.setOnClickListener(openPicker);
+        if (tvChangePhotoHint != null) tvChangePhotoHint.setOnClickListener(openPicker);
 
         TextInputLayout tilName = dialog.findViewById(R.id.tilProfileDialogName);
         TextInputEditText etName = dialog.findViewById(R.id.etProfileDialogName);
@@ -2048,6 +2103,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 currentProfile.setDisplayName(name);
                 currentProfile.setCountry(country);
                 currentProfile.setChessLevel(level);
+                currentProfile.setAvatarId(activeAvatarId[0]);
                 currentProfile.setProfileCompleted(true);
 
                 // Persist locally
@@ -2055,7 +2111,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                         .putBoolean(KEY_PROFILE_COMPLETED + "_" + userUid, true)
                         .putString(KEY_PLAYER_NAME + "_" + userUid, name)
                         .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
-                        .putString(KEY_PLAYER_LEVEL + "_" + userUid, level);
+                        .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
+                        .putString(KEY_PLAYER_AVATAR + "_" + userUid, activeAvatarId[0]);
 
                 if (isGoogle && user != null) {
                     String existingUid = currentProfile.getPlayerUid();
@@ -2099,6 +2156,71 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             btnLogout.setOnClickListener(v -> {
                 dialog.dismiss();
                 showLogoutDialog();
+            });
+        }
+
+        showCustomDialog(dialog);
+    }
+
+    private interface OnAvatarConfirmedListener {
+        void onAvatarConfirmed(String avatarId);
+    }
+
+    private void showAvatarSelectionDialog(String initialAvatarId, OnAvatarConfirmedListener listener) {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_avatar_picker);
+
+        TextView btnClose = dialog.findViewById(R.id.btnCloseAvatarPicker);
+        ImageView ivPreview = dialog.findViewById(R.id.ivAvatarPickerPreview);
+        TextView tvPreviewName = dialog.findViewById(R.id.tvAvatarPickerPreviewName);
+        TextView tvPreviewTitle = dialog.findViewById(R.id.tvAvatarPickerPreviewTitle);
+        RecyclerView rvGrid = dialog.findViewById(R.id.rvAvatarPickerGrid);
+        MaterialButton btnCancel = dialog.findViewById(R.id.btnAvatarPickerCancel);
+        MaterialButton btnSave = dialog.findViewById(R.id.btnAvatarPickerSave);
+
+        final String originalAvatarId = AvatarManager.sanitizeAvatarId(initialAvatarId);
+        final String[] tempSelectedId = new String[] { originalAvatarId };
+
+        Runnable updatePreview = () -> {
+            String id = tempSelectedId[0];
+            if (ivPreview != null) {
+                AvatarManager.loadAvatarIntoImageView(MainActivity.this, id, ivPreview, 200);
+            }
+            if (tvPreviewName != null) {
+                tvPreviewName.setText(AvatarManager.getAvatarDisplayName(id));
+            }
+            if (tvPreviewTitle != null) {
+                tvPreviewTitle.setText(AvatarManager.getAvatarTitle(id));
+            }
+        };
+
+        updatePreview.run();
+
+        if (rvGrid != null) {
+            rvGrid.setLayoutManager(new GridLayoutManager(this, 3));
+            AvatarGridAdapter adapter = new AvatarGridAdapter(
+                    this,
+                    AvatarManager.getAllAvatars(),
+                    tempSelectedId[0],
+                    newSelectedId -> {
+                        tempSelectedId[0] = newSelectedId;
+                        updatePreview.run();
+                    }
+            );
+            rvGrid.setAdapter(adapter);
+        }
+
+        if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
+        if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        if (btnSave != null) {
+            btnSave.setOnClickListener(v -> {
+                String chosenId = tempSelectedId[0];
+                if (listener != null) {
+                    listener.onAvatarConfirmed(chosenId);
+                }
+                dialog.dismiss();
             });
         }
 
@@ -2250,15 +2372,18 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         profile.setCountry(country);
         profile.setChessLevel(level);
         profile.setProfileCompleted(true);
+        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String savedAvatar = p.getString(KEY_PLAYER_AVATAR + "_" + userUid, profile.getAvatarId());
+        profile.setAvatarId(savedAvatar);
 
         // Persist locally in SharedPreferences immediately (protects against app restart or network drop)
-        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         p.edit()
                 .putBoolean(KEY_PROFILE_COMPLETED + "_" + userUid, true)
                 .putString(KEY_PLAYER_UID + "_" + userUid, profile.getPlayerUid())
                 .putString(KEY_PLAYER_NAME + "_" + userUid, name)
                 .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
                 .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
+                .putString(KEY_PLAYER_AVATAR + "_" + userUid, profile.getAvatarId())
                 .putLong(KEY_PLAYER_RATING + "_" + userUid, profile.getCurrentSeasonScore())
                 .apply();
 

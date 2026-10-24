@@ -46,6 +46,7 @@ public class AuthManager {
     public static final String PREF_GUEST_LOSSES = "guest_backup_losses";
     public static final String PREF_GUEST_DRAWS = "guest_backup_draws";
     public static final String PREF_GUEST_COMPLETED = "guest_backup_completed";
+    public static final String PREF_GUEST_AVATAR = "guest_backup_avatar";
 
     private static AuthManager sInstance;
 
@@ -498,6 +499,7 @@ public class AuthManager {
         p.edit()
                 .putString(PREF_GUEST_NAME, profile.getDisplayName())
                 .putString(PREF_GUEST_PLAYER_UID, profile.getPlayerUid())
+                .putString(PREF_GUEST_AVATAR, profile.getAvatarId())
                 .putString(PREF_GUEST_COUNTRY, profile.getCountry())
                 .putString(PREF_GUEST_LEVEL, profile.getChessLevel())
                 .putLong(PREF_GUEST_RATING, profile.getCurrentSeasonScore())
@@ -520,6 +522,7 @@ public class AuthManager {
         SharedPreferences p = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String name = p.getString(PREF_GUEST_NAME, null);
         String playerUid = p.getString(PREF_GUEST_PLAYER_UID, null);
+        String avatarId = p.getString(PREF_GUEST_AVATAR, AvatarManager.DEFAULT_AVATAR);
         String country = p.getString(PREF_GUEST_COUNTRY, "India");
         String level = p.getString(PREF_GUEST_LEVEL, "Beginner");
         long rating = p.getLong(PREF_GUEST_RATING, PlayerProfile.DEFAULT_RATING);
@@ -534,6 +537,7 @@ public class AuthManager {
         // Guest accounts never have a UID
         PlayerProfile guest = new PlayerProfile(newUid, name, PlayerProfile.ACCOUNT_TYPE_GUEST);
         guest.setPlayerUid("");
+        guest.setAvatarId(avatarId);
         guest.setCountry(country);
         guest.setChessLevel(level);
         guest.setCurrentSeasonScore(rating);

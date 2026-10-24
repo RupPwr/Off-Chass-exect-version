@@ -41,6 +41,9 @@ dependencies {
     // Google Play Services Auth for Google Sign-In
     implementation 'com.google.android.gms:play-services-auth:21.3.0'
 
+    // AndroidSVG for high-fidelity SVG rendering of profile avatars
+    implementation 'com.caverock:androidsvg-aar:1.4'
+
     testImplementation 'junit:junit:4.13.2'
 }
 
