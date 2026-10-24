@@ -194,6 +194,34 @@ public final class ChessGame {
         return (turn == Side.WHITE && targetRow == 0) || (turn == Side.BLACK && targetRow == 7);
     }
 
+    public char getCapturedPieceForMove(int from, int to) {
+        if (!valid(from) || !valid(to)) return EMPTY;
+        char moving = board[from];
+        if (moving == EMPTY) return EMPTY;
+        char target = board[to];
+        if (target != EMPTY && isWhite(moving) != isWhite(target)) {
+            return target;
+        }
+        if (Character.toUpperCase(moving) == 'P' && to == enPassant) {
+            return isWhite(moving) ? 'p' : 'P';
+        }
+        return EMPTY;
+    }
+
+    public int getCapturedSquareForMove(int from, int to) {
+        if (!valid(from) || !valid(to)) return -1;
+        char moving = board[from];
+        if (moving == EMPTY) return -1;
+        char target = board[to];
+        if (target != EMPTY && isWhite(moving) != isWhite(target)) {
+            return to;
+        }
+        if (Character.toUpperCase(moving) == 'P' && to == enPassant) {
+            return to + (isWhite(moving) ? 8 : -8);
+        }
+        return -1;
+    }
+
     public MoveEvent tryMove(int from, int to) {
         return tryMoveWithPromotion(from, to, 'Q');
     }

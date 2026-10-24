@@ -85,6 +85,9 @@ public final class ChessBoardView extends View {
     private float animFraction = 1.0f;
     private ValueAnimator moveAnimator;
 
+    // Realistic Capture Shatter / Smash Effect
+    private final CaptureShatterEffect captureShatterEffect = new CaptureShatterEffect();
+
     // Board theme colors (Light, Dark, Border)
     public static final int[][] THEMES = {
             {0xFFEEEED2, 0xFF769656, 0xFF4B6037}, // 0: Tournament Green
@@ -124,6 +127,7 @@ public final class ChessBoardView extends View {
 
         pArrow.setAntiAlias(true);
 
+        captureShatterEffect.setOnInvalidateListener(this::invalidate);
         loadPieceDrawables();
     }
 
@@ -143,6 +147,7 @@ public final class ChessBoardView extends View {
         if (moveAnimator != null && moveAnimator.isRunning()) {
             moveAnimator.cancel();
         }
+        captureShatterEffect.cancel();
         isAnimating = false;
         clearSelection();
         invalidate();
@@ -412,6 +417,9 @@ public final class ChessBoardView extends View {
             char piece = game.pieceAt(sq);
             if (piece == ChessGame.EMPTY) continue;
 
+            // If this piece is currently shattering into fragments, skip drawing it stationary
+            if (captureShatterEffect.shouldHideStationaryPiece(sq, piece)) continue;
+
             int r = sq / 8;
             int c = sq % 8;
             int displayR = isFlipped ? 7 - r : r;
@@ -445,6 +453,9 @@ public final class ChessBoardView extends View {
             // Clean 2D piece movement with exact matching size and no artificial shadow or elevation offset
             drawPiece(canvas, animPiece, curX, curY, pieceSize);
         }
+
+        // 10. Draw Realistic Capture Shatter Effect (shards flying in attack momentum direction)
+        captureShatterEffect.draw(canvas, left, top, sqSize);
     }
 
     private void drawPiece(Canvas canvas, char piece, float cx, float cy, float size) {
@@ -661,16 +672,35 @@ public final class ChessBoardView extends View {
         animPiece = game.pieceAt(from);
         animFraction = 0f;
 
+        // Detect if this move is a capture
+        char capturedPiece = (game != null) ? game.getCapturedPieceForMove(from, to) : ChessGame.EMPTY;
+        int capturedSq = (game != null) ? game.getCapturedSquareForMove(from, to) : -1;
+        boolean isCapture = (capturedPiece != ChessGame.EMPTY && capturedSq >= 0);
+        boolean[] shatterTriggered = new boolean[]{false};
+
         moveAnimator = ValueAnimator.ofFloat(0f, 1f);
-        moveAnimator.setDuration(260);
+        moveAnimator.setDuration(240);
         moveAnimator.setInterpolator(new DecelerateInterpolator());
         moveAnimator.addUpdateListener(a -> {
             animFraction = (float) a.getAnimatedValue();
+
+            // When attacker piece collides (65% of the trajectory), trigger shatter animation
+            if (isCapture && !shatterTriggered[0] && animFraction >= 0.65f) {
+                shatterTriggered[0] = true;
+                triggerShatter(from, to, capturedPiece, capturedSq);
+            }
+
             invalidate();
         });
         moveAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
+                // If capture wasn't triggered during flight (e.g. instant or short move), trigger now
+                if (isCapture && !shatterTriggered[0]) {
+                    shatterTriggered[0] = true;
+                    triggerShatter(from, to, capturedPiece, capturedSq);
+                }
+
                 isAnimating = false;
                 animFromSq = -1;
                 animToSq = -1;
@@ -682,6 +712,42 @@ public final class ChessBoardView extends View {
             }
         });
         moveAnimator.start();
+    }
+
+    private void triggerShatter(int from, int to, char capturedPiece, int capturedSq) {
+        float side = Math.min(getWidth(), getHeight());
+        if (sqSize <= 0 && side > 0) {
+            sqSize = side / 8f;
+            left = (getWidth() - side) / 2f;
+            top = (getHeight() - side) / 2f;
+        }
+
+        int fromR = from / 8;
+        int fromC = from % 8;
+        int fromDispR = isFlipped ? 7 - fromR : fromR;
+        int fromDispC = isFlipped ? 7 - fromC : fromC;
+        float startX = left + (fromDispC + 0.5f) * sqSize;
+        float startY = top + (fromDispR + 0.5f) * sqSize;
+
+        int capR = capturedSq / 8;
+        int capC = capturedSq % 8;
+        int capDispR = isFlipped ? 7 - capR : capR;
+        int capDispC = isFlipped ? 7 - capC : capC;
+        float targetX = left + (capDispC + 0.5f) * sqSize;
+        float targetY = top + (capDispR + 0.5f) * sqSize;
+
+        float pieceSize = sqSize * 0.88f;
+        captureShatterEffect.trigger(getContext(), capturedPiece, pieceThemeIndex,
+                startX, startY, targetX, targetY, capturedSq, pieceSize, sqSize);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (moveAnimator != null && moveAnimator.isRunning()) {
+            moveAnimator.cancel();
+        }
+        captureShatterEffect.cancel();
     }
 
     private int squareAt(float x, float y) {

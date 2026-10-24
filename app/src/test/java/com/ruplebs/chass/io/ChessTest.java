@@ -194,4 +194,86 @@ public class ChessTest {
         assertEquals(R.drawable.neo_bk, MainActivity.getPieceDrawableRes('k'));
         assertEquals(0, MainActivity.getPieceDrawableRes('x'));
     }
+
+    @Test
+    public void testCaptureDetectionAndPieceTargeting() {
+        ChessGame game = new ChessGame();
+        // 1. e4 d5
+        int e2 = ChessGame.parse("e2");
+        int e4 = ChessGame.parse("e4");
+        // Non-capture move
+        assertEquals(ChessGame.EMPTY, game.getCapturedPieceForMove(e2, e4));
+        assertEquals(-1, game.getCapturedSquareForMove(e2, e4));
+        game.tryUciMove("e2e4");
+
+        int d7 = ChessGame.parse("d7");
+        int d5 = ChessGame.parse("d5");
+        game.tryUciMove("d7d5");
+
+        // 2. White Pawn captures Black pawn: e4 -> d5
+        assertEquals('p', game.getCapturedPieceForMove(e4, d5));
+        assertEquals(d5, game.getCapturedSquareForMove(e4, d5));
+        game.tryUciMove("e4d5");
+
+        // 2... Black Queen captures White pawn: d8 -> d5
+        int d8 = ChessGame.parse("d8");
+        assertEquals('P', game.getCapturedPieceForMove(d8, d5));
+        assertEquals(d5, game.getCapturedSquareForMove(d8, d5));
+        game.tryUciMove("d8d5");
+
+        // 3. Nc3 (White Knight develops to attack queen)
+        int b1 = ChessGame.parse("b1");
+        int c3 = ChessGame.parse("c3");
+        game.tryUciMove("b1c3");
+
+        // 3... Qe5+ (Black Queen checks)
+        int e5 = ChessGame.parse("e5");
+        game.tryUciMove("d5e5");
+
+        // 4. Be2 (White Bishop develops)
+        int f1 = ChessGame.parse("f1");
+        int e2sq = ChessGame.parse("e2");
+        game.tryUciMove("f1e2");
+
+        // 4... Nf6
+        game.tryUciMove("g8f6");
+
+        // 5. Nf3 (White Knight attacks Queen)
+        int g1 = ChessGame.parse("g1");
+        int f3 = ChessGame.parse("f3");
+        game.tryUciMove("g1f3");
+
+        // 5... Qa5
+        int a5 = ChessGame.parse("a5");
+        game.tryUciMove("e5a5");
+
+        // 6. d4
+        game.tryUciMove("d2d4");
+        // 6... Bg4
+        int c8 = ChessGame.parse("c8");
+        int g4 = ChessGame.parse("g4");
+        game.tryUciMove("c8g4");
+
+        // White Knight captures Bishop at g4 (Knight capture)
+        assertEquals('b', game.getCapturedPieceForMove(f3, g4));
+        assertEquals(g4, game.getCapturedSquareForMove(f3, g4));
+    }
+
+    @Test
+    public void testEnPassantCaptureDetection() {
+        ChessGame game = new ChessGame();
+        // 1. e4 a6 2. e5 d5
+        game.tryUciMove("e2e4");
+        game.tryUciMove("a7a6");
+        game.tryUciMove("e4e5");
+        game.tryUciMove("d7d5");
+
+        // En passant square is d6. Captured pawn is at d5.
+        int e5 = ChessGame.parse("e5");
+        int d6 = ChessGame.parse("d6");
+        int d5 = ChessGame.parse("d5");
+
+        assertEquals('p', game.getCapturedPieceForMove(e5, d6));
+        assertEquals(d5, game.getCapturedSquareForMove(e5, d6));
+    }
 }
