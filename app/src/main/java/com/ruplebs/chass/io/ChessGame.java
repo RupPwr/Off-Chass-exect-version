@@ -309,25 +309,45 @@ public final class ChessGame {
     }
 
     public List<Character> getWhiteCaptured() {
+        return getCapturedWhitePieces();
+    }
+
+    public List<Character> getBlackCaptured() {
+        return getCapturedBlackPieces();
+    }
+
+    /**
+     * Returns the list of White pieces that have been captured ('Q', 'R', 'B', 'N', 'P').
+     * Sorted by piece value descending: Queen -> Rook -> Bishop -> Knight -> Pawn.
+     */
+    public List<Character> getCapturedWhitePieces() {
         List<Character> list = new ArrayList<>();
         int[] initial = countPieces(true);
         int[] current = currentCount(true);
         char[] pieces = {'Q', 'R', 'B', 'N', 'P'};
         for (int idx = 0; idx < pieces.length; idx++) {
             int diff = initial[idx] - current[idx];
-            for (int k = 0; k < diff; k++) list.add(Character.toLowerCase(pieces[idx]));
+            for (int k = 0; k < diff; k++) {
+                list.add(pieces[idx]);
+            }
         }
         return list;
     }
 
-    public List<Character> getBlackCaptured() {
+    /**
+     * Returns the list of Black pieces that have been captured ('q', 'r', 'b', 'n', 'p').
+     * Sorted by piece value descending: Queen -> Rook -> Bishop -> Knight -> Pawn.
+     */
+    public List<Character> getCapturedBlackPieces() {
         List<Character> list = new ArrayList<>();
         int[] initial = countPieces(false);
         int[] current = currentCount(false);
-        char[] pieces = {'Q', 'R', 'B', 'N', 'P'};
+        char[] pieces = {'q', 'r', 'b', 'n', 'p'};
         for (int idx = 0; idx < pieces.length; idx++) {
             int diff = initial[idx] - current[idx];
-            for (int k = 0; k < diff; k++) list.add(pieces[idx]);
+            for (int k = 0; k < diff; k++) {
+                list.add(pieces[idx]);
+            }
         }
         return list;
     }

@@ -145,4 +145,53 @@ public class ChessTest {
         assertEquals(1400, MainActivity.progressToElo(MainActivity.eloToProgress(1430)));
         assertEquals(1500, MainActivity.progressToElo(MainActivity.eloToProgress(1460)));
     }
+
+    @Test
+    public void testCapturedPiecesTrackingAndSynchronization() {
+        ChessGame game = new ChessGame();
+        assertTrue(game.getCapturedWhitePieces().isEmpty());
+        assertTrue(game.getCapturedBlackPieces().isEmpty());
+
+        // 1. e4 d5
+        game.tryUciMove("e2e4");
+        game.tryUciMove("d7d5");
+        // 2. exd5 (White captures black pawn)
+        game.tryUciMove("e4d5");
+
+        // White has captured 1 Black pawn ('p')
+        List<Character> capturedBlack = game.getCapturedBlackPieces();
+        assertEquals(1, capturedBlack.size());
+        assertEquals(Character.valueOf('p'), capturedBlack.get(0));
+        assertTrue(game.getCapturedWhitePieces().isEmpty());
+
+        // 2... Qxd5 (Black captures white pawn)
+        game.tryUciMove("d8d5");
+
+        // Black has captured 1 White pawn ('P')
+        List<Character> capturedWhite = game.getCapturedWhitePieces();
+        assertEquals(1, capturedWhite.size());
+        assertEquals(Character.valueOf('P'), capturedWhite.get(0));
+
+        // Test game reset clears captured pieces
+        game.reset();
+        assertTrue(game.getCapturedWhitePieces().isEmpty());
+        assertTrue(game.getCapturedBlackPieces().isEmpty());
+    }
+
+    @Test
+    public void testPieceDrawableResMapping() {
+        assertEquals(R.drawable.neo_wp, MainActivity.getPieceDrawableRes('P'));
+        assertEquals(R.drawable.neo_bp, MainActivity.getPieceDrawableRes('p'));
+        assertEquals(R.drawable.neo_wn, MainActivity.getPieceDrawableRes('N'));
+        assertEquals(R.drawable.neo_bn, MainActivity.getPieceDrawableRes('n'));
+        assertEquals(R.drawable.neo_wb, MainActivity.getPieceDrawableRes('B'));
+        assertEquals(R.drawable.neo_bb, MainActivity.getPieceDrawableRes('b'));
+        assertEquals(R.drawable.neo_wr, MainActivity.getPieceDrawableRes('R'));
+        assertEquals(R.drawable.neo_br, MainActivity.getPieceDrawableRes('r'));
+        assertEquals(R.drawable.neo_wq, MainActivity.getPieceDrawableRes('Q'));
+        assertEquals(R.drawable.neo_bq, MainActivity.getPieceDrawableRes('q'));
+        assertEquals(R.drawable.neo_wk, MainActivity.getPieceDrawableRes('K'));
+        assertEquals(R.drawable.neo_bk, MainActivity.getPieceDrawableRes('k'));
+        assertEquals(0, MainActivity.getPieceDrawableRes('x'));
+    }
 }

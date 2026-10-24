@@ -583,27 +583,54 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Player 2 / Opponent Row (Right-aligned, compact width) -->
+                <!-- Player 2 Captured Pieces Container (Directly above Player 2 Card, max 2 rows, max 8 icons per row) -->
+                <LinearLayout
+                    android:id="@+id/layoutTopCapturedContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginBottom="4dp"
+                    android:gravity="end"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/layoutTopCapturedRow1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="18dp"
+                        android:gravity="end|center_vertical"
+                        android:orientation="horizontal" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutTopCapturedRow2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="18dp"
+                        android:layout_marginTop="2dp"
+                        android:gravity="end|center_vertical"
+                        android:orientation="horizontal" />
+                </LinearLayout>
+
+                <!-- Player 2 / Opponent Row (Right-aligned, fixed size 195dp x 62dp) -->
                 <LinearLayout
                     android:id="@+id/layoutTopPlayerRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
                     android:layout_marginEnd="12dp"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginBottom="12dp"
                     android:gravity="end|center_vertical"
                     android:orientation="horizontal">
 
-                    <!-- Player 2 / Opponent Card -->
+                    <!-- Player 2 / Opponent Card: Fixed 195dp width & 62dp height -->
                     <LinearLayout
                         android:id="@+id/cardTopPlayer"
-                        android:layout_width="wrap_content"
+                        android:layout_width="195dp"
                         android:layout_height="62dp"
                         android:background="@drawable/bg_player_card_inactive"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp">
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
 
                         <FrameLayout
                             android:layout_width="36dp"
@@ -621,9 +648,10 @@
                         </FrameLayout>
 
                         <LinearLayout
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
                             android:gravity="center_vertical"
                             android:orientation="vertical">
 
@@ -633,11 +661,10 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:fontFamily="sans-serif-bold"
-                                android:maxWidth="110dp"
                                 android:maxLines="1"
                                 android:text="Computer"
                                 android:textColor="@color/text_primary"
-                                android:textSize="14sp" />
+                                android:textSize="13sp" />
 
                             <TextView
                                 android:id="@+id/tvTopStatus"
@@ -660,24 +687,11 @@
                             android:id="@+id/tvTopDiff"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:fontFamily="sans-serif-black"
                             android:text=""
                             android:textColor="@color/gold_accent"
                             android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvTopCaptured"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:ellipsize="end"
-                            android:fontFamily="monospace"
-                            android:maxWidth="80dp"
-                            android:maxLines="1"
-                            android:text=""
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -695,20 +709,20 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
                     android:layout_marginEnd="12dp"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <!-- Player 1 / You Card -->
+                    <!-- Player 1 / You Card: Fixed 195dp width & 62dp height -->
                     <LinearLayout
                         android:id="@+id/cardBottomPlayer"
-                        android:layout_width="wrap_content"
+                        android:layout_width="195dp"
                         android:layout_height="62dp"
                         android:background="@drawable/bg_player_card_active"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp">
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
 
                         <FrameLayout
                             android:layout_width="36dp"
@@ -726,9 +740,10 @@
                         </FrameLayout>
 
                         <LinearLayout
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
                             android:gravity="center_vertical"
                             android:orientation="vertical">
 
@@ -738,11 +753,10 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:fontFamily="sans-serif-bold"
-                                android:maxWidth="110dp"
                                 android:maxLines="1"
                                 android:text="You"
                                 android:textColor="@color/text_primary"
-                                android:textSize="14sp" />
+                                android:textSize="13sp" />
 
                             <TextView
                                 android:id="@+id/tvTurnIndicator"
@@ -764,24 +778,11 @@
                             android:id="@+id/tvBottomDiff"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:fontFamily="sans-serif-black"
                             android:text=""
                             android:textColor="@color/gold_accent"
                             android:textSize="12sp" />
-
-                        <TextView
-                            android:id="@+id/tvBottomCaptured"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:ellipsize="end"
-                            android:fontFamily="monospace"
-                            android:maxWidth="80dp"
-                            android:maxLines="1"
-                            android:text=""
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp" />
                     </LinearLayout>
 
                     <!-- Spacer between Player 1 Card and Undo Button -->
@@ -812,6 +813,33 @@
                         app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
                         app:strokeColor="@color/surface_card_border"
                         app:strokeWidth="1dp" />
+                </LinearLayout>
+
+                <!-- Player 1 Captured Pieces Container (Directly below Player 1 Card, max 2 rows, max 8 icons per row) -->
+                <LinearLayout
+                    android:id="@+id/layoutBottomCapturedContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginTop="4dp"
+                    android:gravity="start"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/layoutBottomCapturedRow1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="18dp"
+                        android:gravity="start|center_vertical"
+                        android:orientation="horizontal" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutBottomCapturedRow2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="18dp"
+                        android:layout_marginTop="2dp"
+                        android:gravity="start|center_vertical"
+                        android:orientation="horizontal" />
                 </LinearLayout>
 
             </LinearLayout>

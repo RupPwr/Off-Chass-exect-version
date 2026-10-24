@@ -17,6 +17,7 @@ import android.os.Vibrator;
 import android.view.View;
 import android.content.Intent;
 import android.view.Window;
+import android.util.TypedValue;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -199,9 +200,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private LinearLayout cardTopPlayer;
     private ImageView ivTopAvatar;
     private TextView tvTopName;
-    private TextView tvTopCaptured;
     private TextView tvTopDiff;
     private TextView tvTopStatus;
+
+    private LinearLayout layoutTopCapturedContainer;
+    private LinearLayout layoutTopCapturedRow1;
+    private LinearLayout layoutTopCapturedRow2;
 
     private LinearLayout bannerMoveAlert;
     private ImageView ivBannerIcon;
@@ -210,9 +214,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private LinearLayout cardBottomPlayer;
     private ImageView ivBottomAvatar;
     private TextView tvBottomName;
-    private TextView tvBottomCaptured;
     private TextView tvBottomDiff;
     private TextView tvTurnIndicator;
+
+    private LinearLayout layoutBottomCapturedContainer;
+    private LinearLayout layoutBottomCapturedRow1;
+    private LinearLayout layoutBottomCapturedRow2;
 
     private HorizontalScrollView hsvMoveHistory;
     private TextView tvMoveHistory;
@@ -367,16 +374,20 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         cardTopPlayer = findViewById(R.id.cardTopPlayer);
         ivTopAvatar = findViewById(R.id.ivTopAvatar);
         tvTopName = findViewById(R.id.tvTopName);
-        tvTopCaptured = findViewById(R.id.tvTopCaptured);
         tvTopDiff = findViewById(R.id.tvTopDiff);
         tvTopStatus = findViewById(R.id.tvTopStatus);
+        layoutTopCapturedContainer = findViewById(R.id.layoutTopCapturedContainer);
+        layoutTopCapturedRow1 = findViewById(R.id.layoutTopCapturedRow1);
+        layoutTopCapturedRow2 = findViewById(R.id.layoutTopCapturedRow2);
 
         cardBottomPlayer = findViewById(R.id.cardBottomPlayer);
         ivBottomAvatar = findViewById(R.id.ivBottomAvatar);
         tvBottomName = findViewById(R.id.tvBottomName);
-        tvBottomCaptured = findViewById(R.id.tvBottomCaptured);
         tvBottomDiff = findViewById(R.id.tvBottomDiff);
         tvTurnIndicator = findViewById(R.id.tvTurnIndicator);
+        layoutBottomCapturedContainer = findViewById(R.id.layoutBottomCapturedContainer);
+        layoutBottomCapturedRow1 = findViewById(R.id.layoutBottomCapturedRow1);
+        layoutBottomCapturedRow2 = findViewById(R.id.layoutBottomCapturedRow2);
 
         hsvMoveHistory = findViewById(R.id.hsvMoveHistory);
         tvMoveHistory = findViewById(R.id.tvMoveHistory);
@@ -690,9 +701,21 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             ivBottomAvatar.setImageResource(R.drawable.ic_person);
         }
 
-        // Captured Pieces Strings
-        tvTopCaptured.setText(buildCapturedString(game.getWhiteCaptured()));
-        tvBottomCaptured.setText(buildCapturedString(game.getBlackCaptured()));
+        // Captured Pieces Rendering (External 2-row layout with exact piece icons)
+        List<Character> p1Captured;
+        List<Character> p2Captured;
+
+        ChessGame.Side p1Side = (gameMode == MODE_PC_VS_PLAYER) ? humanSide : ChessGame.Side.WHITE;
+        if (p1Side == ChessGame.Side.WHITE) {
+            p1Captured = game.getCapturedBlackPieces();
+            p2Captured = game.getCapturedWhitePieces();
+        } else {
+            p1Captured = game.getCapturedWhitePieces();
+            p2Captured = game.getCapturedBlackPieces();
+        }
+
+        renderCapturedPieces(p1Captured, layoutBottomCapturedRow1, layoutBottomCapturedRow2);
+        renderCapturedPieces(p2Captured, layoutTopCapturedRow1, layoutTopCapturedRow2);
 
         // Material Advantage Diff
         int diff = game.getMaterialScoreDiff();
@@ -827,8 +850,60 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
     }
 
+    public static int getPieceDrawableRes(char piece) {
+        switch (piece) {
+            case 'P': return R.drawable.neo_wp;
+            case 'p': return R.drawable.neo_bp;
+            case 'N': return R.drawable.neo_wn;
+            case 'n': return R.drawable.neo_bn;
+            case 'B': return R.drawable.neo_wb;
+            case 'b': return R.drawable.neo_bb;
+            case 'R': return R.drawable.neo_wr;
+            case 'r': return R.drawable.neo_br;
+            case 'Q': return R.drawable.neo_wq;
+            case 'q': return R.drawable.neo_bq;
+            case 'K': return R.drawable.neo_wk;
+            case 'k': return R.drawable.neo_bk;
+            default: return 0;
+        }
+    }
+
+    private void renderCapturedPieces(List<Character> pieces, LinearLayout row1, LinearLayout row2) {
+        if (row1 == null || row2 == null) return;
+        row1.removeAllViews();
+        row2.removeAllViews();
+        if (pieces == null || pieces.isEmpty()) {
+            return;
+        }
+
+        int iconSize = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 18, getResources().getDisplayMetrics());
+        int iconMargin = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 2, getResources().getDisplayMetrics());
+
+        int count = pieces.size();
+        for (int i = 0; i < count; i++) {
+            char piece = pieces.get(i);
+            int resId = getPieceDrawableRes(piece);
+            if (resId == 0) continue;
+
+            ImageView iv = new ImageView(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(iconSize, iconSize);
+            lp.setMarginEnd(iconMargin);
+            iv.setLayoutParams(lp);
+            iv.setImageResource(resId);
+            iv.setContentDescription("Captured piece");
+
+            if (i < 8) {
+                row1.addView(iv);
+            } else if (i < 16) {
+                row2.addView(iv);
+            } else {
+                row2.addView(iv);
+            }
+        }
+    }
+
     private String buildCapturedString(List<Character> list) {
-        if (list.isEmpty()) return "";
+        if (list == null || list.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
         for (char c : list) {
             sb.append(Character.toUpperCase(c)).append(" ");
