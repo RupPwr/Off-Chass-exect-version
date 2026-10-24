@@ -128,21 +128,30 @@ public class AuthManager {
         }
         FirebaseUser user = mAuth.getCurrentUser();
         if (user != null) {
-            fetchOrCreateProfile(user, new ProfileCallback() {
-                @Override
-                public void onSuccess(PlayerProfile profile) {
-                    mCurrentProfile = profile;
-                    notifyStateChanged(user, profile);
-                }
+            if (user.isAnonymous()) {
+                // Guest session: Load strictly from local storage (never poll or write to Firestore leaderboard)
+                PlayerProfile guest = getSavedGuestProfile(context, user.getUid());
+                mCurrentProfile = guest;
+                notifyStateChanged(user, guest);
+            } else {
+                fetchOrCreateProfile(user, new ProfileCallback() {
+                    @Override
+                    public void onSuccess(PlayerProfile profile) {
+                        mCurrentProfile = profile;
+                        notifyStateChanged(user, profile);
+                    }
 
-                @Override
-                public void onFailure(Exception e) {
-                    Log.w(TAG, "Failed to fetch profile: " + e.getMessage());
-                    // Create fallback local profile
-                    mCurrentProfile = new PlayerProfile(user.getUid(), buildGuestName(user.getUid()), PlayerProfile.ACCOUNT_TYPE_GUEST);
-                    notifyStateChanged(user, mCurrentProfile);
-                }
-            });
+                    @Override
+                    public void onFailure(Exception e) {
+                        Log.w(TAG, "Failed to fetch profile: " + e.getMessage());
+                        // Create fallback local profile for Google user
+                        PlayerProfile fallback = new PlayerProfile(user.getUid(), (user.getDisplayName() != null) ? user.getDisplayName() : "Player", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+                        fallback.setPlayerUid(PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid()));
+                        mCurrentProfile = fallback;
+                        notifyStateChanged(user, mCurrentProfile);
+                    }
+                });
+            }
         } else {
             // No session -> Auto-create Guest Account
             signInAnonymously();
@@ -157,19 +166,9 @@ public class AuthManager {
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful() && mAuth.getCurrentUser() != null) {
                         FirebaseUser user = mAuth.getCurrentUser();
-                        fetchOrCreateProfile(user, new ProfileCallback() {
-                            @Override
-                            public void onSuccess(PlayerProfile profile) {
-                                mCurrentProfile = profile;
-                                notifyStateChanged(user, profile);
-                            }
-
-                            @Override
-                            public void onFailure(Exception e) {
-                                mCurrentProfile = new PlayerProfile(user.getUid(), buildGuestName(user.getUid()), PlayerProfile.ACCOUNT_TYPE_GUEST);
-                                notifyStateChanged(user, mCurrentProfile);
-                            }
-                        });
+                        PlayerProfile guest = getSavedGuestProfile(mAppContext, user.getUid());
+                        mCurrentProfile = guest;
+                        notifyStateChanged(user, guest);
                     } else {
                         String err = (task.getException() != null) ? task.getException().getMessage() : "Guest login failed";
                         Log.e(TAG, "Anonymous sign-in failed: " + err);
@@ -359,55 +358,48 @@ public class AuthManager {
     }
 
     /**
-     * Fetches the player document from Firestore or creates it if missing.
+     * Fetches the player document from Firestore for verified Google accounts, or loads locally for guests.
      */
     public void fetchOrCreateProfile(@NonNull FirebaseUser user, ProfileCallback callback) {
+        if (user.isAnonymous()) {
+            // Guests are strictly maintained locally and NEVER poll or write to Firestore
+            PlayerProfile guest = getSavedGuestProfile(mAppContext, user.getUid());
+            mCurrentProfile = guest;
+            if (callback != null) callback.onSuccess(guest);
+            return;
+        }
+
         DocumentReference docRef = mDb.collection("players").document(user.getUid());
         docRef.get().addOnCompleteListener(task -> {
             if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
                 PlayerProfile profile = PlayerProfile.fromMap(user.getUid(), task.getResult().getData());
 
-                if (!user.isAnonymous()) {
-                    // Google Accounts: Ensure permanent 10-digit UID is assigned & persisted
-                    if (profile.getPlayerUid() == null || profile.getPlayerUid().length() != 10) {
-                        String googleUid = PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid());
-                        profile.setPlayerUid(googleUid);
-                        profile.setUpdatedAt(System.currentTimeMillis());
-                        saveProfile(profile, null);
-                    }
-                } else {
-                    // Guest Accounts: strictly no UID
-                    profile.setPlayerUid("");
+                // Google Accounts: Ensure permanent 10-digit UID is assigned & persisted
+                if (profile.getPlayerUid() == null || profile.getPlayerUid().length() != 10) {
+                    String googleUid = PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid());
+                    profile.setPlayerUid(googleUid);
+                    profile.setUpdatedAt(System.currentTimeMillis());
+                    saveProfile(profile, null);
                 }
 
                 // Check for season rollover (e.g., transition from 2026-H1 to 2026-H2)
                 String currentSeason = SeasonManager.getCurrentSeasonId();
                 if (!currentSeason.equals(profile.getCurrentSeasonId())) {
                     profile.setCurrentSeasonId(currentSeason);
-                    profile.setCurrentSeasonScore(PlayerProfile.DEFAULT_RATING); // Reset seasonal score to default base
+                    profile.setCurrentSeasonScore(PlayerProfile.DEFAULT_RATING); // Reset seasonal score to default 250 base
                     profile.setUpdatedAt(System.currentTimeMillis());
                     saveProfile(profile, null);
                 }
 
                 if (callback != null) callback.onSuccess(profile);
             } else {
-                // Document does not exist: Create initial document
-                String accountType = user.isAnonymous() ? PlayerProfile.ACCOUNT_TYPE_GUEST : PlayerProfile.ACCOUNT_TYPE_GOOGLE;
-                String displayName;
-                if (user.isAnonymous()) {
-                    displayName = buildGuestName(user.getUid());
-                } else {
-                    displayName = (user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty())
-                            ? user.getDisplayName().trim()
-                            : "Player-" + user.getUid().substring(0, Math.min(4, user.getUid().length()));
-                }
+                // Document does not exist: Create initial Google account document with 250 base rating
+                String displayName = (user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty())
+                        ? user.getDisplayName().trim()
+                        : "Player-" + user.getUid().substring(0, Math.min(4, user.getUid().length()));
 
-                PlayerProfile newProfile = new PlayerProfile(user.getUid(), displayName, accountType);
-                if (!user.isAnonymous()) {
-                    newProfile.setPlayerUid(PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid()));
-                } else {
-                    newProfile.setPlayerUid("");
-                }
+                PlayerProfile newProfile = new PlayerProfile(user.getUid(), displayName, PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+                newProfile.setPlayerUid(PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid()));
                 saveProfile(newProfile, callback);
             }
         });
@@ -415,9 +407,16 @@ public class AuthManager {
 
     /**
      * Persists the player profile to Firestore.
+     * Strictly restricted to Google accounts; guest accounts are never written to Firestore.
      */
     public void saveProfile(PlayerProfile profile, ProfileCallback callback) {
         if (profile == null || profile.getUid().isEmpty()) return;
+
+        // GUEST ACCOUNTS: Never write guest profiles to Firestore 'players' collection
+        if (!profile.isGoogleAccount()) {
+            if (callback != null) callback.onSuccess(profile);
+            return;
+        }
 
         profile.setUpdatedAt(System.currentTimeMillis());
         mDb.collection("players").document(profile.getUid())
@@ -474,9 +473,7 @@ public class AuthManager {
                             .apply();
                 }
 
-                // Sync restored guest profile to Firestore so leaderboard & cloud stay synced
-                saveProfile(restoredProfile, null);
-
+                // Restored guest profile is maintained locally only (do not write to Firestore)
                 mCurrentProfile = restoredProfile;
                 notifyStateChanged(user, restoredProfile);
                 if (callback != null) {

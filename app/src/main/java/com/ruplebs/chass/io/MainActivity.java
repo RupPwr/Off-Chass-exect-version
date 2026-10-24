@@ -2067,20 +2067,20 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
                 if (!currentProfile.isGoogleAccount()) {
                     AuthManager.getInstance().backupGuestProfile(MainActivity.this, currentProfile);
+                } else {
+                    // Persist to Cloud Firestore via AuthManager (Google accounts only)
+                    AuthManager.getInstance().saveProfile(currentProfile, new AuthManager.ProfileCallback() {
+                        @Override
+                        public void onSuccess(PlayerProfile savedProfile) {
+                            mainHandler.post(() -> updateProfileUi(savedProfile));
+                        }
+
+                        @Override
+                        public void onFailure(Exception e) {
+                            // Local cache already updated, quiet offline fallback
+                        }
+                    });
                 }
-
-                // Persist to Cloud Firestore via AuthManager
-                AuthManager.getInstance().saveProfile(currentProfile, new AuthManager.ProfileCallback() {
-                    @Override
-                    public void onSuccess(PlayerProfile savedProfile) {
-                        mainHandler.post(() -> updateProfileUi(savedProfile));
-                    }
-
-                    @Override
-                    public void onFailure(Exception e) {
-                        // Local cache already updated, quiet offline fallback
-                    }
-                });
 
                 updateProfileUi(currentProfile);
                 Toast.makeText(MainActivity.this, "Profile updated successfully!", Toast.LENGTH_SHORT).show();
@@ -2238,8 +2238,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             profile = new PlayerProfile(userUid, name, (user != null && !user.isAnonymous()) ? PlayerProfile.ACCOUNT_TYPE_GOOGLE : PlayerProfile.ACCOUNT_TYPE_GUEST);
         }
 
-        String numericUid = tvSetupPlayerUid.getText().toString().trim();
-        profile.setPlayerUid(numericUid);
+        if (profile.isGoogleAccount()) {
+            String numericUid = tvSetupPlayerUid.getText().toString().trim();
+            if (numericUid.length() == 10 && numericUid.matches("\\d{10}")) {
+                profile.setPlayerUid(numericUid);
+            }
+        } else {
+            profile.setPlayerUid("");
+        }
         profile.setDisplayName(name);
         profile.setCountry(country);
         profile.setChessLevel(level);
@@ -2249,7 +2255,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         p.edit()
                 .putBoolean(KEY_PROFILE_COMPLETED + "_" + userUid, true)
-                .putString(KEY_PLAYER_UID + "_" + userUid, numericUid)
+                .putString(KEY_PLAYER_UID + "_" + userUid, profile.getPlayerUid())
                 .putString(KEY_PLAYER_NAME + "_" + userUid, name)
                 .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
                 .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
@@ -2258,9 +2264,17 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         if (!profile.isGoogleAccount()) {
             AuthManager.getInstance().backupGuestProfile(this, profile);
+            isSavingProfile = false;
+            btnSaveProfile.setEnabled(true);
+            btnSaveProfile.setText("Save & Continue");
+            progressSaveProfile.setVisibility(View.GONE);
+            Toast.makeText(MainActivity.this, "Profile set up successfully!", Toast.LENGTH_SHORT).show();
+            updateProfileUi(profile);
+            showScreen(SCREEN_HOME);
+            return;
         }
 
-        // Persist to Cloud Firestore via AuthManager
+        // Persist to Cloud Firestore via AuthManager (Google Accounts only)
         final PlayerProfile profileToSave = profile;
         AuthManager.getInstance().saveProfile(profileToSave, new AuthManager.ProfileCallback() {
             @Override
@@ -2388,23 +2402,57 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                     if (players == null || players.isEmpty()) {
                         layoutLeaderboardEmpty.setVisibility(View.VISIBLE);
                         rvLeaderboard.setVisibility(View.GONE);
+                        if (currentProfile != null && currentProfile.isGoogleAccount()) {
+                            tvStickyUserRank.setText("--");
+                            tvStickyUserName.setText(currentProfile.getDisplayName());
+                            tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
+                            tvStickyUserStatus.setText("UID: " + currentProfile.getPlayerUid() + " • Season " + currentProfile.getCurrentSeasonId());
+                        } else {
+                            tvStickyUserRank.setText("--");
+                            if (currentProfile != null) {
+                                tvStickyUserName.setText(currentProfile.getDisplayName() + " (Guest)");
+                                tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
+                            } else {
+                                tvStickyUserName.setText("Guest");
+                                tvStickyUserScore.setText("250 PTS");
+                            }
+                            tvStickyUserStatus.setText("Guest Mode • Sign in with Google to enter Leaderboard");
+                        }
                     } else {
                         rvLeaderboard.setVisibility(View.VISIBLE);
                         leaderboardAdapter.setData(players, currentUid);
 
                         // Find current player's rank in Top 100
-                        int userRank = -1;
-                        for (int i = 0; i < players.size(); i++) {
-                            if (players.get(i).getUid().equals(currentUid)) {
-                                userRank = i + 1;
-                                break;
+                        if (currentProfile != null && currentProfile.isGoogleAccount()) {
+                            int userRank = -1;
+                            for (int i = 0; i < players.size(); i++) {
+                                PlayerProfile p = players.get(i);
+                                if (p.getUid().equals(currentUid) ||
+                                        (currentProfile.getPlayerUid() != null && !currentProfile.getPlayerUid().isEmpty()
+                                                && currentProfile.getPlayerUid().equals(p.getPlayerUid()))) {
+                                    userRank = i + 1;
+                                    break;
+                                }
                             }
-                        }
 
-                        if (userRank != -1) {
-                            tvStickyUserRank.setText("#" + userRank);
+                            if (userRank != -1) {
+                                tvStickyUserRank.setText("#" + userRank);
+                            } else {
+                                tvStickyUserRank.setText(">100");
+                            }
+                            tvStickyUserName.setText(currentProfile.getDisplayName());
+                            tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
+                            tvStickyUserStatus.setText("UID: " + currentProfile.getPlayerUid() + " • Season " + currentProfile.getCurrentSeasonId());
                         } else {
-                            tvStickyUserRank.setText(">100");
+                            tvStickyUserRank.setText("--");
+                            if (currentProfile != null) {
+                                tvStickyUserName.setText(currentProfile.getDisplayName() + " (Guest)");
+                                tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
+                            } else {
+                                tvStickyUserName.setText("Guest");
+                                tvStickyUserScore.setText("250 PTS");
+                            }
+                            tvStickyUserStatus.setText("Guest Mode • Sign in with Google to enter Leaderboard");
                         }
                     }
 

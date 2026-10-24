@@ -50,8 +50,10 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
 
         holder.tvRank.setText(String.valueOf(rank));
         holder.tvName.setText(player.getDisplayName());
-        holder.tvScore.setText(String.valueOf(player.getCurrentSeasonScore()));
-        holder.tvStats.setText(player.getTotalWins() + "W • " + player.getTotalLosses() + "L • " + player.getTotalDraws() + "D");
+        String uidText = (player.getPlayerUid() != null && !player.getPlayerUid().trim().isEmpty())
+                ? "UID: " + player.getPlayerUid() + " • "
+                : "";
+        holder.tvStats.setText(uidText + player.getTotalWins() + "W • " + player.getTotalLosses() + "L • " + player.getTotalDraws() + "D");
 
         // Verified Google badge
         holder.ivVerified.setVisibility(player.isGoogleAccount() ? View.VISIBLE : View.GONE);

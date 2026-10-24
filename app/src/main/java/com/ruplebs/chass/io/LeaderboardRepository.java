@@ -90,10 +90,18 @@ public class LeaderboardRepository {
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful() && task.getResult() != null) {
                         List<PlayerProfile> list = new ArrayList<>();
+                        java.util.Set<String> seenUids = new java.util.HashSet<>();
+                        java.util.Set<String> seenPlayerUids = new java.util.HashSet<>();
+
                         for (DocumentSnapshot doc : task.getResult().getDocuments()) {
                             if (doc.exists() && doc.getData() != null) {
                                 PlayerProfile profile = PlayerProfile.fromMap(doc.getId(), doc.getData());
-                                list.add(profile);
+                                // STRICT LEADERBOARD RULE: Only verified Google Accounts with a valid permanent 10-digit UID
+                                if (profile.isGoogleAccount() && profile.getPlayerUid() != null && profile.getPlayerUid().length() == 10) {
+                                    if (seenUids.add(profile.getUid()) && seenPlayerUids.add(profile.getPlayerUid())) {
+                                        list.add(profile);
+                                    }
+                                }
                             }
                         }
 
@@ -112,10 +120,18 @@ public class LeaderboardRepository {
                                 .addOnCompleteListener(fallbackTask -> {
                                     if (fallbackTask.isSuccessful() && fallbackTask.getResult() != null) {
                                         List<PlayerProfile> list = new ArrayList<>();
+                                        java.util.Set<String> seenUids = new java.util.HashSet<>();
+                                        java.util.Set<String> seenPlayerUids = new java.util.HashSet<>();
+
                                         for (DocumentSnapshot doc : fallbackTask.getResult().getDocuments()) {
                                             if (doc.exists() && doc.getData() != null) {
                                                 PlayerProfile profile = PlayerProfile.fromMap(doc.getId(), doc.getData());
-                                                list.add(profile);
+                                                // STRICT LEADERBOARD RULE: Only verified Google Accounts with a valid permanent 10-digit UID
+                                                if (profile.isGoogleAccount() && profile.getPlayerUid() != null && profile.getPlayerUid().length() == 10) {
+                                                    if (seenUids.add(profile.getUid()) && seenPlayerUids.add(profile.getPlayerUid())) {
+                                                        list.add(profile);
+                                                    }
+                                                }
                                             }
                                         }
 
@@ -174,13 +190,20 @@ public class LeaderboardRepository {
         profile.setCurrentSeasonScore(newScore);
         profile.setUpdatedAt(System.currentTimeMillis());
 
-        // Keep local leaderboard cache immediately synchronized with current player's profile rating
-        updatePlayerInLocalCache(profile);
-
         final long finalScore = newScore;
         final int finalDelta = delta;
 
-        // Update Firestore
+        // GUEST MODE: Gameplay, win/loss stats and local rating continue normally,
+        // but guest accounts must NEVER create an entry in the Leaderboard or Firestore.
+        if (!profile.isGoogleAccount()) {
+            if (callback != null) callback.onScoreUpdated(finalScore, finalDelta);
+            return;
+        }
+
+        // Keep local leaderboard cache immediately synchronized with current player's profile rating
+        updatePlayerInLocalCache(profile);
+
+        // Update Firestore for verified Google account
         mDb.collection("players").document(profile.getUid())
                 .set(profile.toMap(), SetOptions.merge())
                 .addOnSuccessListener(aVoid -> {
@@ -281,7 +304,9 @@ public class LeaderboardRepository {
     }
 
     private synchronized void updatePlayerInLocalCache(PlayerProfile activeProfile) {
-        if (activeProfile == null || activeProfile.getUid().isEmpty()) return;
+        if (activeProfile == null || activeProfile.getUid().isEmpty() || !activeProfile.isGoogleAccount()
+                || activeProfile.getPlayerUid() == null || activeProfile.getPlayerUid().length() != 10) return;
+
         List<PlayerProfile> cached = loadFromLocalCache();
         if (cached == null) {
             cached = new ArrayList<>();
@@ -289,7 +314,9 @@ public class LeaderboardRepository {
 
         boolean found = false;
         for (int i = 0; i < cached.size(); i++) {
-            if (activeProfile.getUid().equals(cached.get(i).getUid())) {
+            PlayerProfile item = cached.get(i);
+            if (activeProfile.getUid().equals(item.getUid())
+                    || activeProfile.getPlayerUid().equals(item.getPlayerUid())) {
                 cached.set(i, activeProfile);
                 found = true;
                 break;
@@ -306,9 +333,21 @@ public class LeaderboardRepository {
     private void saveToLocalCache(List<PlayerProfile> list) {
         try {
             JSONArray array = new JSONArray();
+            java.util.Set<String> seenUids = new java.util.HashSet<>();
+            java.util.Set<String> seenPlayerUids = new java.util.HashSet<>();
+
             for (PlayerProfile p : list) {
+                // Strictly exclude guests and invalid accounts from leaderboard cache
+                if (p == null || !p.isGoogleAccount() || p.getPlayerUid() == null || p.getPlayerUid().length() != 10) {
+                    continue;
+                }
+                if (!seenUids.add(p.getUid()) || !seenPlayerUids.add(p.getPlayerUid())) {
+                    continue; // Skip duplicate entries
+                }
+
                 JSONObject obj = new JSONObject();
                 obj.put("uid", p.getUid());
+                obj.put("playerUid", p.getPlayerUid());
                 obj.put("displayName", p.getDisplayName());
                 obj.put("accountType", p.getAccountType());
                 obj.put("currentSeasonId", p.getCurrentSeasonId());
@@ -331,18 +370,28 @@ public class LeaderboardRepository {
         try {
             JSONArray array = new JSONArray(json);
             List<PlayerProfile> list = new ArrayList<>();
+            java.util.Set<String> seenUids = new java.util.HashSet<>();
+            java.util.Set<String> seenPlayerUids = new java.util.HashSet<>();
+
             for (int i = 0; i < array.length(); i++) {
                 JSONObject obj = array.getJSONObject(i);
                 PlayerProfile p = new PlayerProfile();
                 p.setUid(obj.optString("uid", ""));
-                p.setDisplayName(obj.optString("displayName", "Guest"));
-                p.setAccountType(obj.optString("accountType", PlayerProfile.ACCOUNT_TYPE_GUEST));
+                p.setPlayerUid(obj.optString("playerUid", ""));
+                p.setDisplayName(obj.optString("displayName", "Player"));
+                p.setAccountType(obj.optString("accountType", PlayerProfile.ACCOUNT_TYPE_GOOGLE));
                 p.setCurrentSeasonId(obj.optString("currentSeasonId", SeasonManager.getCurrentSeasonId()));
                 p.setCurrentSeasonScore(obj.optLong("currentSeasonScore", PlayerProfile.DEFAULT_RATING));
                 p.setTotalWins(obj.optInt("totalWins", 0));
                 p.setTotalLosses(obj.optInt("totalLosses", 0));
                 p.setTotalDraws(obj.optInt("totalDraws", 0));
-                list.add(p);
+
+                // STRICT: Only verified Google Accounts with valid 10-digit UID & prevent duplicates
+                if (p.isGoogleAccount() && p.getPlayerUid() != null && p.getPlayerUid().length() == 10) {
+                    if (seenUids.add(p.getUid()) && seenPlayerUids.add(p.getPlayerUid())) {
+                        list.add(p);
+                    }
+                }
             }
             return list;
         } catch (Exception e) {

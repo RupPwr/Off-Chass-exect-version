@@ -327,4 +327,110 @@ public class PlayerProfileTest {
         assertEquals("", guest.getPlayerUid());
         assertFalse(guest.isGoogleAccount());
     }
+
+    @Test
+    public void testNewPlayerDefaultEloRatingIs250() {
+        // 1. Default constructor
+        PlayerProfile p1 = new PlayerProfile();
+        assertEquals(250L, p1.getCurrentSeasonScore());
+        assertEquals(PlayerProfile.DEFAULT_RATING, p1.getCurrentSeasonScore());
+        assertNotEquals(1200L, p1.getCurrentSeasonScore());
+
+        // 2. New Google player constructor
+        PlayerProfile p2 = new PlayerProfile("google_uid_1", "Google Player", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        assertEquals(250L, p2.getCurrentSeasonScore());
+        assertEquals(PlayerProfile.DEFAULT_RATING, p2.getCurrentSeasonScore());
+        assertNotEquals(1200L, p2.getCurrentSeasonScore());
+
+        // 3. New Guest player constructor
+        PlayerProfile p3 = new PlayerProfile("guest_uid_1", "Guest #100", PlayerProfile.ACCOUNT_TYPE_GUEST);
+        assertEquals(250L, p3.getCurrentSeasonScore());
+        assertEquals(PlayerProfile.DEFAULT_RATING, p3.getCurrentSeasonScore());
+        assertNotEquals(1200L, p3.getCurrentSeasonScore());
+
+        // 4. Deserialization from empty map defaults to 250L
+        Map<String, Object> emptyMap = new HashMap<>();
+        PlayerProfile p4 = PlayerProfile.fromMap("doc1", emptyMap);
+        assertEquals(250L, p4.getCurrentSeasonScore());
+    }
+
+    @Test
+    public void testExistingPlayerSavedRatingNotOverwritten() {
+        // When an existing player has a saved rating in Firestore or local storage,
+        // it must be preserved and never reset to 250L or 1200L
+        Map<String, Object> existingData = new HashMap<>();
+        existingData.put("uid", "user_existing_123");
+        existingData.put("displayName", "MasterPlayer");
+        existingData.put("accountType", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        existingData.put("playerUid", "0123456789");
+        existingData.put("currentSeasonScore", 850L);
+
+        PlayerProfile restored = PlayerProfile.fromMap("user_existing_123", existingData);
+        assertEquals(850L, restored.getCurrentSeasonScore());
+        assertNotEquals(250L, restored.getCurrentSeasonScore());
+        assertNotEquals(1200L, restored.getCurrentSeasonScore());
+    }
+
+    @Test
+    public void testLeaderboardFilteringAndDeduplicationLogic() {
+        // Simulate candidate profiles received from storage/Firestore
+        java.util.List<PlayerProfile> rawCandidates = new java.util.ArrayList<>();
+
+        // 1. Valid Google player 1
+        PlayerProfile g1 = new PlayerProfile("user_g1", "Player One", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        g1.setPlayerUid("1111111111");
+        g1.setCurrentSeasonScore(350L);
+        rawCandidates.add(g1);
+
+        // 2. Guest player (MUST be filtered out)
+        PlayerProfile guest = new PlayerProfile("user_guest", "Guest #42", PlayerProfile.ACCOUNT_TYPE_GUEST);
+        guest.setPlayerUid("");
+        guest.setCurrentSeasonScore(500L);
+        rawCandidates.add(guest);
+
+        // 3. Google player with invalid/empty UID (MUST be filtered out)
+        PlayerProfile gNoUid = new PlayerProfile("user_g2", "No UID Player", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        gNoUid.setPlayerUid("");
+        gNoUid.setCurrentSeasonScore(400L);
+        rawCandidates.add(gNoUid);
+
+        // 4. Duplicate Google player 1 (duplicate docId and UID, MUST be deduplicated)
+        PlayerProfile g1Dup = new PlayerProfile("user_g1", "Player One Dup", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        g1Dup.setPlayerUid("1111111111");
+        g1Dup.setCurrentSeasonScore(350L);
+        rawCandidates.add(g1Dup);
+
+        // 5. Valid Google player 2
+        PlayerProfile g2 = new PlayerProfile("user_g3", "Player Two", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
+        g2.setPlayerUid("2222222222");
+        g2.setCurrentSeasonScore(600L);
+        rawCandidates.add(g2);
+
+        // Execute strict leaderboard filter and deduplication
+        java.util.List<PlayerProfile> filteredLeaderboard = new java.util.ArrayList<>();
+        java.util.Set<String> seenUids = new java.util.HashSet<>();
+        java.util.Set<String> seenPlayerUids = new java.util.HashSet<>();
+
+        for (PlayerProfile p : rawCandidates) {
+            if (p.isGoogleAccount() && p.getPlayerUid() != null && p.getPlayerUid().length() == 10) {
+                if (seenUids.add(p.getUid()) && seenPlayerUids.add(p.getPlayerUid())) {
+                    filteredLeaderboard.add(p);
+                }
+            }
+        }
+
+        // Assertions:
+        // Only g1 and g2 should remain (size 2)
+        assertEquals(2, filteredLeaderboard.size());
+        assertEquals("user_g1", filteredLeaderboard.get(0).getUid());
+        assertEquals("1111111111", filteredLeaderboard.get(0).getPlayerUid());
+        assertEquals("user_g3", filteredLeaderboard.get(1).getUid());
+        assertEquals("2222222222", filteredLeaderboard.get(1).getPlayerUid());
+
+        for (PlayerProfile item : filteredLeaderboard) {
+            assertTrue(item.isGoogleAccount());
+            assertEquals(10, item.getPlayerUid().length());
+            assertNotEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, item.getAccountType());
+        }
+    }
 }
