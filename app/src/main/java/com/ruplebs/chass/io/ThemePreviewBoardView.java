@@ -13,20 +13,19 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 /**
- * Live 5 rows x 4 columns chessboard preview for Settings.
+ * Live 5 columns x 4 rows chessboard preview for Settings.
  * Displays both board theme squares and pieces theme in action.
  */
 public final class ThemePreviewBoardView extends View {
 
-    private static final int ROWS = 5;
-    private static final int COLS = 4;
+    private static final int ROWS = 4;
+    private static final int COLS = 5;
 
     private static final char[][] PREVIEW_PIECES = {
-            {'r', 'n', 'q', 'k'}, // Row 0: Black Officers
-            {'p', 'p', 'p', 'p'}, // Row 1: Black Pawns
-            {' ', ' ', ' ', ' '}, // Row 2: Empty squares showing pure board colors
-            {'P', 'P', 'P', 'P'}, // Row 3: White Pawns
-            {'R', 'N', 'Q', 'K'}  // Row 4: White Officers
+            {'r', 'n', 'b', 'q', 'k'}, // Row 0: Black Officers (Rook, Knight, Bishop, Queen, King)
+            {'p', 'p', 'p', 'p', 'p'}, // Row 1: Black Pawns
+            {'P', 'P', 'P', 'P', 'P'}, // Row 2: White Pawns
+            {'R', 'N', 'B', 'Q', 'K'}  // Row 3: White Officers (Rook, Knight, Bishop, Queen, King)
     };
 
     private final Paint pSquare = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -80,8 +79,8 @@ public final class ThemePreviewBoardView extends View {
         int w = MeasureSpec.getSize(widthMeasureSpec);
         int h = MeasureSpec.getSize(heightMeasureSpec);
 
-        // Aspect ratio is 4 width : 5 height
-        float targetRatio = (float) COLS / (float) ROWS; // 0.8
+        // Aspect ratio is 5 width : 4 height
+        float targetRatio = (float) COLS / (float) ROWS; // 1.25
 
         int finalW;
         int finalH;

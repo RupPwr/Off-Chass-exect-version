@@ -1016,11 +1016,11 @@
 
                     </LinearLayout>
 
-                    <!-- Live 5 rows x 4 columns Preview Board -->
+                    <!-- Live 5 columns x 4 rows Preview Board -->
                     <com.ruplebs.chass.io.ThemePreviewBoardView
                         android:id="@+id/themePreviewBoardView"
-                        android:layout_width="168dp"
-                        android:layout_height="210dp"
+                        android:layout_width="210dp"
+                        android:layout_height="168dp"
                         android:layout_gravity="center_horizontal"
                         android:layout_marginTop="16dp" />
 
