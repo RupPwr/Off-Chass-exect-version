@@ -119,6 +119,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private boolean hapticEnabled = true;
     private boolean isMatchOutcomeRecorded = false;
     private boolean isScoreSyncedForMatch = false;
+    private long lastMatchPreviousRating = 250L;
+    private int lastMatchDelta = 0;
+    private long lastMatchNewRating = 250L;
 
     // Common Top Bar Views
     private ImageButton btnTopBack;
@@ -956,9 +959,31 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (gameMode == MODE_PC_VS_PLAYER) {
             boolean isHumanWin = (isWhiteWin && humanSide == ChessGame.Side.WHITE) ||
                     (isBlackWin && humanSide == ChessGame.Side.BLACK);
+            boolean isDraw = (outcome != ChessGame.Outcome.WHITE_WINS && outcome != ChessGame.Outcome.BLACK_WINS);
             if (isHumanWin) wins++;
             else if (isWhiteWin || isBlackWin) losses++;
             else draws++;
+
+            // Calculate and sync Elo rating change immediately upon match conclusion
+            if (!isScoreSyncedForMatch) {
+                isScoreSyncedForMatch = true;
+                PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
+                lastMatchPreviousRating = (profile != null) ? profile.getCurrentSeasonScore() : 250L;
+                lastMatchDelta = LeaderboardRepository.calculateMatchPointsDelta(isHumanWin, isDraw, engineElo);
+                lastMatchNewRating = Math.max(100L, Math.min(9999L, lastMatchPreviousRating + lastMatchDelta));
+
+                LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
+                    @Override
+                    public void onScoreUpdated(long newScore, int delta) {
+                        mainHandler.post(() -> {
+                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
+                        });
+                    }
+
+                    @Override
+                    public void onError(String errorMessage) {}
+                });
+            }
         } else {
             if (isWhiteWin || isBlackWin) wins++;
             else draws++;
@@ -1105,6 +1130,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private void showGameOverDialog() {
         if (isFinishing() || isDestroyed()) return;
+        if (game == null || !game.isGameOver()) return;
 
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -1113,16 +1139,24 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         }
 
+        TextView btnClose = dialog.findViewById(R.id.btnCloseGameOver);
         ImageView ivIcon = dialog.findViewById(R.id.ivGameOverIcon);
         TextView tvTitle = dialog.findViewById(R.id.tvGameOverTitle);
         TextView tvDesc = dialog.findViewById(R.id.tvGameOverDesc);
+        View layoutRatingCard = dialog.findViewById(R.id.layoutGameOverRatingCard);
+        TextView tvRatingOld = dialog.findViewById(R.id.tvGameOverRatingOld);
+        TextView tvRatingDelta = dialog.findViewById(R.id.tvGameOverRatingDelta);
+        TextView tvRatingNew = dialog.findViewById(R.id.tvGameOverRatingNew);
         TextView tvStats = dialog.findViewById(R.id.tvGameOverStats);
-        MaterialButton btnReview = dialog.findViewById(R.id.btnReviewBoard);
+        MaterialButton btnPlayAgain = dialog.findViewById(R.id.btnGameOverPlayAgain);
         MaterialButton btnNewGameDialog = dialog.findViewById(R.id.btnGameOverNewGame);
+        MaterialButton btnHome = dialog.findViewById(R.id.btnGameOverHome);
+        MaterialButton btnReview = dialog.findViewById(R.id.btnReviewBoard);
 
         ChessGame.Outcome outcome = game.getOutcome();
         boolean isWhiteWin = (outcome == ChessGame.Outcome.WHITE_WINS);
         boolean isBlackWin = (outcome == ChessGame.Outcome.BLACK_WINS);
+        boolean isDraw = (outcome != ChessGame.Outcome.WHITE_WINS && outcome != ChessGame.Outcome.BLACK_WINS);
         boolean isHumanWin = (isWhiteWin && humanSide == ChessGame.Side.WHITE) ||
                 (isBlackWin && humanSide == ChessGame.Side.BLACK);
 
@@ -1146,19 +1180,21 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.primary_accent));
                 tvDesc.setText("Game drawn: " + game.describePosition());
             }
+            if (layoutRatingCard != null) layoutRatingCard.setVisibility(View.GONE);
         } else {
+            // PC vs Player mode
             if (isHumanWin) {
                 ivIcon.setImageResource(R.drawable.ic_trophy);
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.gold_accent));
-                tvTitle.setText("VICTORY");
+                tvTitle.setText("YOU WON!");
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
-                tvDesc.setText(game.isResigned() ? "Computer resigned. You won the match!" : "Checkmate. You defeated the Computer (" + engineElo + " Elo).");
+                tvDesc.setText(game.isResigned() ? "Computer resigned. You won the match!" : "Checkmate! You defeated the Computer (" + engineElo + " Elo).");
             } else if (isWhiteWin || isBlackWin) {
                 ivIcon.setImageResource(R.drawable.ic_alert);
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.red_accent));
-                tvTitle.setText(game.isResigned() ? "RESIGNED" : "DEFEAT");
+                tvTitle.setText(game.isResigned() ? "RESIGNED" : "YOU LOST");
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.red_accent));
-                tvDesc.setText(game.isResigned() ? "You resigned the match against Computer." : "Checkmate. The Computer has won the match.");
+                tvDesc.setText(game.isResigned() ? "You resigned the match against Computer." : "Checkmate. The Computer (" + engineElo + " Elo) won the match.");
             } else {
                 ivIcon.setImageResource(R.drawable.ic_flag);
                 ivIcon.setColorFilter(ContextCompat.getColor(this, R.color.primary_accent));
@@ -1166,36 +1202,79 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 tvTitle.setTextColor(ContextCompat.getColor(this, R.color.primary_accent));
                 tvDesc.setText("Game drawn: " + game.describePosition());
             }
+
+            // Ensure rating sync is executed if not already triggered in recordGameOutcome
+            if (!isScoreSyncedForMatch) {
+                isScoreSyncedForMatch = true;
+                PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
+                lastMatchPreviousRating = (profile != null) ? profile.getCurrentSeasonScore() : 250L;
+                lastMatchDelta = LeaderboardRepository.calculateMatchPointsDelta(isHumanWin, isDraw, engineElo);
+                lastMatchNewRating = Math.max(100L, Math.min(9999L, lastMatchPreviousRating + lastMatchDelta));
+
+                LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
+                    @Override
+                    public void onScoreUpdated(long newScore, int delta) {
+                        mainHandler.post(() -> {
+                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
+                        });
+                    }
+
+                    @Override
+                    public void onError(String errorMessage) {}
+                });
+            }
+
+            if (layoutRatingCard != null) {
+                layoutRatingCard.setVisibility(View.VISIBLE);
+                if (tvRatingOld != null) tvRatingOld.setText(lastMatchPreviousRating + " PTS");
+                if (tvRatingDelta != null) {
+                    String sign = (lastMatchDelta > 0) ? "+" : "";
+                    tvRatingDelta.setText(sign + lastMatchDelta + " PTS");
+                    if (lastMatchDelta > 0) {
+                        tvRatingDelta.setTextColor(ContextCompat.getColor(this, R.color.green_accent));
+                    } else if (lastMatchDelta < 0) {
+                        tvRatingDelta.setTextColor(ContextCompat.getColor(this, R.color.red_accent));
+                    } else {
+                        tvRatingDelta.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
+                    }
+                }
+                if (tvRatingNew != null) tvRatingNew.setText(lastMatchNewRating + " PTS");
+            }
         }
 
         int plies = game.getHistory().size();
         int fullMoves = (plies + 1) / 2;
         tvStats.setText("Game concluded in " + fullMoves + " moves (" + plies + " plies)");
 
-        // Record Match Outcome to Global Leaderboard & Firestore (PC vs Player matches only)
-        if (gameMode == MODE_PC_VS_PLAYER && !isScoreSyncedForMatch) {
-            isScoreSyncedForMatch = true;
-            boolean isDraw = (outcome != ChessGame.Outcome.WHITE_WINS && outcome != ChessGame.Outcome.BLACK_WINS);
-            LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
-                @Override
-                public void onScoreUpdated(long newScore, int delta) {
-                    mainHandler.post(() -> {
-                        String sign = (delta > 0) ? "+" : "";
-                        tvStats.setText("Concluded in " + fullMoves + " moves • Rating: " + sign + delta + " (" + newScore + " PTS)");
-                        updateProfileUi(AuthManager.getInstance().getCurrentProfile());
-                    });
-                }
-
-                @Override
-                public void onError(String errorMessage) {}
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (btnReview != null) {
+            btnReview.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (btnPlayAgain != null) {
+            btnPlayAgain.setOnClickListener(v -> {
+                dialog.dismiss();
+                startNewGame(gameMode, humanSide, engineElo, true);
+                showScreen(SCREEN_GAME);
             });
         }
-
-        btnReview.setOnClickListener(v -> dialog.dismiss());
-        btnNewGameDialog.setOnClickListener(v -> {
-            dialog.dismiss();
-            showNewGameDialog();
-        });
+        if (btnNewGameDialog != null) {
+            btnNewGameDialog.setOnClickListener(v -> {
+                dialog.dismiss();
+                if (gameMode == MODE_PC_VS_PLAYER) {
+                    showAiSetupDialog();
+                } else {
+                    showNewGameDialog();
+                }
+            });
+        }
+        if (btnHome != null) {
+            btnHome.setOnClickListener(v -> {
+                dialog.dismiss();
+                showScreen(SCREEN_HOME);
+            });
+        }
 
         dialog.show();
     }
@@ -1703,13 +1782,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         TextView tvEloLabel = dialog.findViewById(R.id.tvAiDialogEloLabel);
         SeekBar sliderElo = dialog.findViewById(R.id.sliderAiDialogElo);
         sliderElo.setProgress(eloToProgress(engineElo));
-        tvEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
+        tvEloLabel.setText(engineElo + " Elo • " + ChessEngine.getSkillTierName(engineElo));
 
         sliderElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 int elo = progressToElo(progress);
-                tvEloLabel.setText(elo + " Elo — " + ChessEngine.getSkillTierName(elo));
+                tvEloLabel.setText(elo + " Elo • " + ChessEngine.getSkillTierName(elo));
                 if (fromUser) {
                     engineElo = elo;
                     savePrefInt(KEY_ELO, elo);
@@ -1724,6 +1803,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         TextView btnClose = dialog.findViewById(R.id.btnCloseAiDialog);
         btnClose.setOnClickListener(v -> dialog.dismiss());
+
+        MaterialButton btnCancel = dialog.findViewById(R.id.btnAiDialogCancel);
+        if (btnCancel != null) {
+            btnCancel.setOnClickListener(v -> dialog.dismiss());
+        }
 
         MaterialButton btnStart = dialog.findViewById(R.id.btnAiDialogStart);
         btnStart.setOnClickListener(v -> {
