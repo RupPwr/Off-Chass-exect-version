@@ -271,4 +271,30 @@ public class PlayerProfileTest {
                     LeaderboardRepository.calculateMatchPointsDelta(false, true, elo));
         }
     }
+
+    @Test
+    public void testGuestAccountRestorationProperties() {
+        PlayerProfile guest = new PlayerProfile("newAnonymousUid", "SavedGuest", PlayerProfile.ACCOUNT_TYPE_GUEST);
+        guest.setPlayerUid("1234567890");
+        guest.setCountry("India");
+        guest.setChessLevel("Intermediate");
+        guest.setCurrentSeasonScore(420L);
+        guest.setTotalWins(5);
+        guest.setTotalLosses(2);
+        guest.setTotalDraws(1);
+        guest.setProfileCompleted(true);
+
+        assertEquals("newAnonymousUid", guest.getUid());
+        assertEquals("SavedGuest", guest.getDisplayName());
+        assertEquals("1234567890", guest.getPlayerUid());
+        assertEquals("India", guest.getCountry());
+        assertEquals("Intermediate", guest.getChessLevel());
+        assertEquals(420L, guest.getCurrentSeasonScore());
+        assertEquals(5, guest.getTotalWins());
+        assertEquals(2, guest.getTotalLosses());
+        assertEquals(1, guest.getTotalDraws());
+        assertTrue(guest.isProfileCompleted());
+        assertFalse(guest.isGoogleAccount());
+        assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, guest.getAccountType());
+    }
 }

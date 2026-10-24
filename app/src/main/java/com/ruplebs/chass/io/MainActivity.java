@@ -132,6 +132,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private long lastMatchPreviousRating = 250L;
     private int lastMatchDelta = 0;
     private long lastMatchNewRating = 250L;
+    private boolean isLoggingOut = false;
 
     // Common Top Bar Views
     private ImageButton btnTopBack;
@@ -1742,7 +1743,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                         boolean isCompleted = (profile != null && profile.isProfileCompleted())
                                 || p.getBoolean(KEY_PROFILE_COMPLETED + "_" + user.getUid(), false);
 
-                        if (!isCompleted) {
+                        if (isLoggingOut) {
+                            isLoggingOut = false;
+                            showScreen(SCREEN_HOME);
+                            updateProfileUi(profile);
+                        } else if (!isCompleted) {
                             prepareProfileSetupScreen(user, profile);
                             showScreen(SCREEN_PROFILE_SETUP);
                         } else {
@@ -1769,6 +1774,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void startGoogleSignIn() {
+        PlayerProfile currentProfile = AuthManager.getInstance().getCurrentProfile();
+        if (currentProfile != null && !currentProfile.isGoogleAccount()) {
+            AuthManager.getInstance().backupGuestProfile(this, currentProfile);
+        }
         Intent signInIntent = AuthManager.getInstance().getGoogleSignInIntent();
         if (signInIntent != null) {
             startActivityForResult(signInIntent, AuthManager.RC_GOOGLE_SIGN_IN);
@@ -1813,6 +1822,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                     .putLong(KEY_PLAYER_RATING + "_" + user.getUid(), profile.getCurrentSeasonScore())
                     .apply();
+        }
+        if (!profile.isGoogleAccount()) {
+            AuthManager.getInstance().backupGuestProfile(this, profile);
         }
     }
 
@@ -2028,6 +2040,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 .putLong(KEY_PLAYER_RATING + "_" + userUid, profile.getCurrentSeasonScore())
                 .apply();
 
+        if (!profile.isGoogleAccount()) {
+            AuthManager.getInstance().backupGuestProfile(this, profile);
+        }
+
         // Persist to Cloud Firestore via AuthManager
         final PlayerProfile profileToSave = profile;
         AuthManager.getInstance().saveProfile(profileToSave, new AuthManager.ProfileCallback() {
@@ -2217,8 +2233,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnCancel.setOnClickListener(v -> dialog.dismiss());
         btnConfirm.setOnClickListener(v -> {
             dialog.dismiss();
-            AuthManager.getInstance().signOut(MainActivity.this);
-            Toast.makeText(MainActivity.this, "Switched to Guest Account", Toast.LENGTH_SHORT).show();
+            isLoggingOut = true;
+            AuthManager.getInstance().signOut(MainActivity.this, () -> {
+                mainHandler.post(() -> {
+                    showScreen(SCREEN_HOME);
+                    isLoggingOut = false;
+                    Toast.makeText(MainActivity.this, "Switched to Guest Account", Toast.LENGTH_SHORT).show();
+                });
+            });
         });
 
         showCustomDialog(dialog);

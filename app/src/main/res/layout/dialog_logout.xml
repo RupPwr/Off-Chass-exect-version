@@ -57,7 +57,7 @@
                 android:layout_marginTop="12dp"
                 android:fontFamily="sans-serif"
                 android:lineSpacingExtra="3dp"
-                android:text="Logging out will sign you out of your Google account and switch you to a Guest account."
+                android:text="Logging out will sign you out of your Google account and switch you back to your Guest account."
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 

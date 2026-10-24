@@ -3,9 +3,11 @@ package com.ruplebs.chass.io;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
@@ -34,6 +36,17 @@ public class AuthManager {
     private static final String TAG = "AuthManager";
     public static final int RC_GOOGLE_SIGN_IN = 9001;
 
+    public static final String PREFS_NAME = "chass_prefs";
+    public static final String PREF_GUEST_NAME = "guest_backup_name";
+    public static final String PREF_GUEST_PLAYER_UID = "guest_backup_player_uid";
+    public static final String PREF_GUEST_COUNTRY = "guest_backup_country";
+    public static final String PREF_GUEST_LEVEL = "guest_backup_level";
+    public static final String PREF_GUEST_RATING = "guest_backup_rating";
+    public static final String PREF_GUEST_WINS = "guest_backup_wins";
+    public static final String PREF_GUEST_LOSSES = "guest_backup_losses";
+    public static final String PREF_GUEST_DRAWS = "guest_backup_draws";
+    public static final String PREF_GUEST_COMPLETED = "guest_backup_completed";
+
     private static AuthManager sInstance;
 
     private final FirebaseAuth mAuth;
@@ -41,6 +54,7 @@ public class AuthManager {
     private GoogleSignInClient mGoogleSignInClient;
     private PlayerProfile mCurrentProfile;
     private AuthListener mListener;
+    private Context mAppContext;
     /** Guards against concurrent sign-in attempts (e.g., double-tap on Google button). */
     private volatile boolean mSignInInProgress = false;
 
@@ -52,6 +66,10 @@ public class AuthManager {
     public interface ProfileCallback {
         void onSuccess(PlayerProfile profile);
         void onFailure(Exception e);
+    }
+
+    public interface SignOutCallback {
+        void onSignOutComplete();
     }
 
     private AuthManager() {
@@ -74,6 +92,9 @@ public class AuthManager {
      * Initializes GoogleSignInClient with Web Client ID from resources.
      */
     public void setupGoogleClient(Context context) {
+        if (context != null) {
+            this.mAppContext = context.getApplicationContext();
+        }
         String webClientId = getWebClientId(context);
 
         GoogleSignInOptions.Builder gsoBuilder = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -102,6 +123,9 @@ public class AuthManager {
      * Auto-login on launch: Restores existing session or signs in anonymously as a Guest.
      */
     public void checkAndAutoLogin(Context context) {
+        if (context != null) {
+            this.mAppContext = context.getApplicationContext();
+        }
         FirebaseUser user = mAuth.getCurrentUser();
         if (user != null) {
             fetchOrCreateProfile(user, new ProfileCallback() {
@@ -201,6 +225,10 @@ public class AuthManager {
 
         if (currentUser != null && currentUser.isAnonymous()) {
             final String orphanUid = currentUser.getUid();
+            // Preserve the current guest profile before linking or switching accounts
+            if (mCurrentProfile != null && !mCurrentProfile.isGoogleAccount()) {
+                backupGuestProfile(mAppContext, mCurrentProfile);
+            }
             // Attempt to link current anonymous Guest account to Google
             currentUser.linkWithCredential(credential)
                     .addOnCompleteListener(task -> {
@@ -375,21 +403,122 @@ public class AuthManager {
     }
 
     /**
-     * Signs out of Google and Firebase Auth, then seamlessly creates a new anonymous Guest account.
+     * Signs out of Google and Firebase Auth, then seamlessly restores the user's previous Guest account.
      * Properly awaits Google signOut completion to avoid race conditions.
      */
     public void signOut(Context context) {
+        signOut(context, null);
+    }
+
+    public void signOut(Context context, @Nullable SignOutCallback callback) {
         mCurrentProfile = null;
+        if (context != null) {
+            this.mAppContext = context.getApplicationContext();
+        }
         if (mGoogleSignInClient != null) {
             mGoogleSignInClient.signOut().addOnCompleteListener(task -> {
                 mAuth.signOut();
-                // Automatically create a new Guest session so game is never unauthenticated
-                signInAnonymously();
+                signInAnonymouslyRestoringGuest(context, callback);
             });
         } else {
             mAuth.signOut();
-            signInAnonymously();
+            signInAnonymouslyRestoringGuest(context, callback);
         }
+    }
+
+    private void signInAnonymouslyRestoringGuest(Context context, @Nullable SignOutCallback callback) {
+        mAuth.signInAnonymously().addOnCompleteListener(task -> {
+            if (task.isSuccessful() && mAuth.getCurrentUser() != null) {
+                FirebaseUser user = mAuth.getCurrentUser();
+                PlayerProfile restoredProfile = getSavedGuestProfile(context, user.getUid());
+
+                Context ctx = (context != null) ? context : mAppContext;
+                if (ctx != null) {
+                    SharedPreferences p = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    p.edit()
+                            .putBoolean("profile_completed_" + user.getUid(), true)
+                            .putString("player_numeric_uid_" + user.getUid(), restoredProfile.getPlayerUid())
+                            .putString("player_name_" + user.getUid(), restoredProfile.getDisplayName())
+                            .putString("player_country_" + user.getUid(), restoredProfile.getCountry())
+                            .putString("player_level_" + user.getUid(), restoredProfile.getChessLevel())
+                            .putLong("player_elo_rating_" + user.getUid(), restoredProfile.getCurrentSeasonScore())
+                            .apply();
+                }
+
+                // Sync restored guest profile to Firestore so leaderboard & cloud stay synced
+                saveProfile(restoredProfile, null);
+
+                mCurrentProfile = restoredProfile;
+                notifyStateChanged(user, restoredProfile);
+                if (callback != null) {
+                    callback.onSignOutComplete();
+                }
+            } else {
+                String err = (task.getException() != null) ? task.getException().getMessage() : "Guest login failed";
+                Log.e(TAG, "Anonymous sign-in after logout failed: " + err);
+                if (mListener != null) {
+                    mListener.onAuthError(err);
+                }
+            }
+        });
+    }
+
+    public void backupGuestProfile(Context context, PlayerProfile profile) {
+        if (profile == null || profile.isGoogleAccount()) return;
+        Context ctx = (context != null) ? context : mAppContext;
+        if (ctx == null) return;
+
+        SharedPreferences p = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        p.edit()
+                .putString(PREF_GUEST_NAME, profile.getDisplayName())
+                .putString(PREF_GUEST_PLAYER_UID, profile.getPlayerUid())
+                .putString(PREF_GUEST_COUNTRY, profile.getCountry())
+                .putString(PREF_GUEST_LEVEL, profile.getChessLevel())
+                .putLong(PREF_GUEST_RATING, profile.getCurrentSeasonScore())
+                .putInt(PREF_GUEST_WINS, profile.getTotalWins())
+                .putInt(PREF_GUEST_LOSSES, profile.getTotalLosses())
+                .putInt(PREF_GUEST_DRAWS, profile.getTotalDraws())
+                .putBoolean(PREF_GUEST_COMPLETED, profile.isProfileCompleted())
+                .apply();
+        Log.d(TAG, "Backed up guest profile: " + profile.getDisplayName() + " (" + profile.getCurrentSeasonScore() + " PTS)");
+    }
+
+    public PlayerProfile getSavedGuestProfile(Context context, String newUid) {
+        Context ctx = (context != null) ? context : mAppContext;
+        if (ctx == null) {
+            PlayerProfile fallback = new PlayerProfile(newUid, buildGuestName(newUid), PlayerProfile.ACCOUNT_TYPE_GUEST);
+            fallback.setProfileCompleted(true);
+            return fallback;
+        }
+
+        SharedPreferences p = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String name = p.getString(PREF_GUEST_NAME, null);
+        String playerUid = p.getString(PREF_GUEST_PLAYER_UID, null);
+        String country = p.getString(PREF_GUEST_COUNTRY, "India");
+        String level = p.getString(PREF_GUEST_LEVEL, "Beginner");
+        long rating = p.getLong(PREF_GUEST_RATING, PlayerProfile.DEFAULT_RATING);
+        int wins = p.getInt(PREF_GUEST_WINS, 0);
+        int losses = p.getInt(PREF_GUEST_LOSSES, 0);
+        int draws = p.getInt(PREF_GUEST_DRAWS, 0);
+
+        if (name == null || name.trim().isEmpty()) {
+            name = buildGuestName(newUid);
+        }
+        if (playerUid == null || playerUid.length() != 10) {
+            playerUid = PlayerProfile.generate10DigitNumericUid();
+            p.edit().putString(PREF_GUEST_PLAYER_UID, playerUid).apply();
+        }
+
+        PlayerProfile guest = new PlayerProfile(newUid, name, PlayerProfile.ACCOUNT_TYPE_GUEST);
+        guest.setPlayerUid(playerUid);
+        guest.setCountry(country);
+        guest.setChessLevel(level);
+        guest.setCurrentSeasonScore(rating);
+        guest.setTotalWins(wins);
+        guest.setTotalLosses(losses);
+        guest.setTotalDraws(draws);
+        guest.setProfileCompleted(true);
+        return guest;
     }
 
     public PlayerProfile getCurrentProfile() {
