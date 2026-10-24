@@ -90,7 +90,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:fontFamily="sans-serif-medium"
-            android:text="1200 PTS • Season 2026-H2"
+            android:text="250 PTS • Season 2026-H2"
             android:textColor="@color/gold_accent"
             android:textSize="13sp" />
 

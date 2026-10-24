@@ -332,7 +332,7 @@ public class AuthManager {
                 String currentSeason = SeasonManager.getCurrentSeasonId();
                 if (!currentSeason.equals(profile.getCurrentSeasonId())) {
                     profile.setCurrentSeasonId(currentSeason);
-                    profile.setCurrentSeasonScore(1200L); // Reset seasonal score to default base
+                    profile.setCurrentSeasonScore(PlayerProfile.DEFAULT_RATING); // Reset seasonal score to default base
                     profile.setUpdatedAt(System.currentTimeMillis());
                     saveProfile(profile, null);
                 }

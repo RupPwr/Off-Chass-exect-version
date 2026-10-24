@@ -17,7 +17,8 @@ public class PlayerProfileTest {
         assertEquals("", p.getUid());
         assertEquals("Guest", p.getDisplayName());
         assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, p.getAccountType());
-        assertEquals(1200L, p.getCurrentSeasonScore());
+        assertEquals(PlayerProfile.DEFAULT_RATING, p.getCurrentSeasonScore());
+        assertEquals(250L, p.getCurrentSeasonScore());
         assertEquals(0, p.getTotalWins());
         assertEquals(0, p.getTotalLosses());
         assertEquals(0, p.getTotalDraws());
@@ -155,7 +156,8 @@ public class PlayerProfileTest {
         assertEquals("docId", p.getUid());
         assertEquals("Guest", p.getDisplayName());
         assertEquals(PlayerProfile.ACCOUNT_TYPE_GUEST, p.getAccountType());
-        assertEquals(1200L, p.getCurrentSeasonScore());
+        assertEquals(PlayerProfile.DEFAULT_RATING, p.getCurrentSeasonScore());
+        assertEquals(250L, p.getCurrentSeasonScore());
         assertEquals(0, p.getTotalWins());
     }
 
@@ -238,5 +240,35 @@ public class PlayerProfileTest {
         assertEquals("Intermediate", PlayerProfile.CHESS_LEVELS[4]);
         assertEquals("Advanced", PlayerProfile.CHESS_LEVELS[5]);
         assertEquals("Expert", PlayerProfile.CHESS_LEVELS[6]);
+    }
+
+    @Test
+    public void testPointsSystemAcrossAll21Difficulties() {
+        int[] elos = {
+                100, 200, 300, 400, 500, 600, 700, 800, 900, 1000,
+                1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100
+        };
+        int[] expectedWins = {
+                5, 7, 9, 11, 13, 15, 17, 19, 21, 23,
+                25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45
+        };
+        int[] expectedLosses = {
+                -7, -10, -13, -15, -17, -19, -21, -23, -25, -27,
+                -29, -31, -33, -35, -37, -39, -41, -43, -45, -47, -50
+        };
+        int[] expectedDraws = {
+                0, 0, 1, 2, 3, 4, 5, 6, 7, 8,
+                9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20
+        };
+
+        for (int i = 0; i < elos.length; i++) {
+            int elo = elos[i];
+            assertEquals("Win points mismatch for " + elo, expectedWins[i],
+                    LeaderboardRepository.calculateMatchPointsDelta(true, false, elo));
+            assertEquals("Loss points mismatch for " + elo, expectedLosses[i],
+                    LeaderboardRepository.calculateMatchPointsDelta(false, false, elo));
+            assertEquals("Draw points mismatch for " + elo, expectedDraws[i],
+                    LeaderboardRepository.calculateMatchPointsDelta(false, true, elo));
+        }
     }
 }

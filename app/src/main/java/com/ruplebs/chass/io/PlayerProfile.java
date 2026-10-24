@@ -21,6 +21,7 @@ public class PlayerProfile {
             "Advanced",
             "Expert"
     };
+    public static final long DEFAULT_RATING = 250L;
 
     private String uid;
     private String displayName;
@@ -48,7 +49,7 @@ public class PlayerProfile {
         this.createdAt = System.currentTimeMillis();
         this.updatedAt = System.currentTimeMillis();
         this.currentSeasonId = SeasonManager.getCurrentSeasonId();
-        this.currentSeasonScore = 1200L;
+        this.currentSeasonScore = DEFAULT_RATING;
         this.totalWins = 0;
         this.totalLosses = 0;
         this.totalDraws = 0;
@@ -67,7 +68,7 @@ public class PlayerProfile {
         this.createdAt = System.currentTimeMillis();
         this.updatedAt = System.currentTimeMillis();
         this.currentSeasonId = SeasonManager.getCurrentSeasonId();
-        this.currentSeasonScore = 1200L;
+        this.currentSeasonScore = DEFAULT_RATING;
         this.totalWins = 0;
         this.totalLosses = 0;
         this.totalDraws = 0;
@@ -141,7 +142,7 @@ public class PlayerProfile {
         Object seasonObj = map.get("currentSeasonId");
         profile.currentSeasonId = (seasonObj != null) ? String.valueOf(seasonObj) : SeasonManager.getCurrentSeasonId();
 
-        profile.currentSeasonScore = getLongValue(map.get("currentSeasonScore"), 1200L);
+        profile.currentSeasonScore = getLongValue(map.get("currentSeasonScore"), DEFAULT_RATING);
         profile.totalWins = (int) getLongValue(map.get("totalWins"), 0L);
         profile.totalLosses = (int) getLongValue(map.get("totalLosses"), 0L);
         profile.totalDraws = (int) getLongValue(map.get("totalDraws"), 0L);

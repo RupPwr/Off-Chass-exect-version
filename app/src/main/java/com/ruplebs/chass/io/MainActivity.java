@@ -77,6 +77,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private static final String KEY_PLAYER_COUNTRY = "player_country";
     private static final String KEY_PLAYER_LEVEL = "player_level";
     private static final String KEY_PLAYER_NAME = "player_name";
+    private static final String KEY_PLAYER_RATING = "player_elo_rating";
 
     public static final int MIN_ELO = 100;
     public static final int MAX_ELO = 2100;
@@ -116,6 +117,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private ChessGame.Side humanSide = ChessGame.Side.WHITE;
     private int engineElo = 1400;
     private boolean hapticEnabled = true;
+    private boolean isMatchOutcomeRecorded = false;
+    private boolean isScoreSyncedForMatch = false;
 
     // Common Top Bar Views
     private ImageButton btnTopBack;
@@ -634,6 +637,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         this.gameMode = mode;
         this.humanSide = side;
         this.engineElo = elo;
+        this.isMatchOutcomeRecorded = false;
+        this.isScoreSyncedForMatch = false;
 
         savePrefInt(KEY_MODE, mode);
         savePrefInt(KEY_ELO, elo);
@@ -933,6 +938,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void recordGameOutcome() {
+        if (isMatchOutcomeRecorded) {
+            return;
+        }
+        isMatchOutcomeRecorded = true;
+
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         int played = prefs.getInt(KEY_STAT_PLAYED, 0) + 1;
         int wins = prefs.getInt(KEY_STAT_WINS, 0);
@@ -1162,15 +1172,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int fullMoves = (plies + 1) / 2;
         tvStats.setText("Game concluded in " + fullMoves + " moves (" + plies + " plies)");
 
-        // Record Match Outcome to Global Leaderboard & Firestore
-        if (gameMode == MODE_PC_VS_PLAYER) {
+        // Record Match Outcome to Global Leaderboard & Firestore (PC vs Player matches only)
+        if (gameMode == MODE_PC_VS_PLAYER && !isScoreSyncedForMatch) {
+            isScoreSyncedForMatch = true;
             boolean isDraw = (outcome != ChessGame.Outcome.WHITE_WINS && outcome != ChessGame.Outcome.BLACK_WINS);
             LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
                 @Override
                 public void onScoreUpdated(long newScore, int delta) {
                     mainHandler.post(() -> {
-                        String sign = (delta >= 0) ? "+" : "";
-                        tvStats.setText("Concluded in " + fullMoves + " moves • Season Rating: " + sign + delta + " (" + newScore + " PTS)");
+                        String sign = (delta > 0) ? "+" : "";
+                        tvStats.setText("Concluded in " + fullMoves + " moves • Rating: " + sign + delta + " (" + newScore + " PTS)");
                         updateProfileUi(AuthManager.getInstance().getCurrentProfile());
                     });
                 }
@@ -1328,6 +1339,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 mainHandler.post(() -> {
                     if (user != null) {
                         SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                        // Restore locally cached rating if network failed or on offline launch
+                        if (profile != null) {
+                            long cachedScore = p.getLong(KEY_PLAYER_RATING + "_" + user.getUid(), -1L);
+                            if (cachedScore >= 100L && profile.getCurrentSeasonScore() == PlayerProfile.DEFAULT_RATING && cachedScore != PlayerProfile.DEFAULT_RATING) {
+                                profile.setCurrentSeasonScore(cachedScore);
+                            }
+                        }
                         boolean isCompleted = (profile != null && profile.isProfileCompleted())
                                 || p.getBoolean(KEY_PROFILE_COMPLETED + "_" + user.getUid(), false);
 
@@ -1386,9 +1404,23 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
 
         // Update sticky rank profile bar as well
-        tvStickyUserName.setText(profile.getDisplayName() + (profile.isGoogleAccount() ? " (Google)" : " (Guest)"));
-        tvStickyUserScore.setText(profile.getCurrentSeasonScore() + " PTS");
-        tvStickyUserStatus.setText("Playing in Season " + profile.getCurrentSeasonId());
+        if (tvStickyUserName != null) {
+            tvStickyUserName.setText(profile.getDisplayName() + (profile.isGoogleAccount() ? " (Google)" : " (Guest)"));
+        }
+        if (tvStickyUserScore != null) {
+            tvStickyUserScore.setText(profile.getCurrentSeasonScore() + " PTS");
+        }
+        if (tvStickyUserStatus != null) {
+            tvStickyUserStatus.setText("Playing in Season " + profile.getCurrentSeasonId());
+        }
+
+        // Persist actual Elo rating locally in SharedPreferences for offline and restart safety
+        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
+        if (user != null) {
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                    .putLong(KEY_PLAYER_RATING + "_" + user.getUid(), profile.getCurrentSeasonScore())
+                    .apply();
+        }
     }
 
     private void showProfileDialog() {
@@ -1603,6 +1635,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 .putString(KEY_PLAYER_NAME + "_" + userUid, name)
                 .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
                 .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
+                .putLong(KEY_PLAYER_RATING + "_" + userUid, profile.getCurrentSeasonScore())
                 .apply();
 
         // Persist to Cloud Firestore via AuthManager

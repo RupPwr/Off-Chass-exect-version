@@ -160,24 +160,22 @@ public class LeaderboardRepository {
             return;
         }
 
-        // Calculate score delta
-        int delta;
+        // Calculate score delta based on PC difficulty Elo and outcome
+        int delta = calculateMatchPointsDelta(isWin, isDraw, aiElo);
         if (isWin) {
-            delta = 25; // Base win bonus
-            if (aiElo >= 1600) delta += 10;
-            else if (aiElo <= 800) delta = 15;
             profile.setTotalWins(profile.getTotalWins() + 1);
         } else if (isDraw) {
-            delta = 5;
             profile.setTotalDraws(profile.getTotalDraws() + 1);
         } else {
-            delta = -15; // Loss deduction
             profile.setTotalLosses(profile.getTotalLosses() + 1);
         }
 
         long newScore = Math.max(100L, Math.min(9999L, profile.getCurrentSeasonScore() + delta));
         profile.setCurrentSeasonScore(newScore);
         profile.setUpdatedAt(System.currentTimeMillis());
+
+        // Keep local leaderboard cache immediately synchronized with current player's profile rating
+        updatePlayerInLocalCache(profile);
 
         final long finalScore = newScore;
         final int finalDelta = delta;
@@ -193,6 +191,116 @@ public class LeaderboardRepository {
                     // Report failure so UI can show appropriate feedback
                     if (callback != null) callback.onError("Score save failed: " + e.getMessage());
                 });
+    }
+
+    /**
+     * Calculates the exact rating points delta based on PC difficulty Elo.
+     * Maps all 21 difficulty tiers (100-2100) to the exact points table specified:
+     * - Win: +5 (at 100 Elo) to +45 (at 2100 Elo)
+     * - Loss: -7 (at 100 Elo) to -50 (at 2100 Elo)
+     * - Draw: 0 pts for 100-200 Elo (at/below base 250 rating), scaling +1 to +20 pts for 300-2100 Elo.
+     */
+    public static int calculateMatchPointsDelta(boolean isWin, boolean isDraw, int aiElo) {
+        int elo = Math.max(100, Math.min(2100, Math.round(aiElo / 100f) * 100));
+        if (isWin) {
+            switch (elo) {
+                case 100: return 5;
+                case 200: return 7;
+                case 300: return 9;
+                case 400: return 11;
+                case 500: return 13;
+                case 600: return 15;
+                case 700: return 17;
+                case 800: return 19;
+                case 900: return 21;
+                case 1000: return 23;
+                case 1100: return 25;
+                case 1200: return 27;
+                case 1300: return 29;
+                case 1400: return 31;
+                case 1500: return 33;
+                case 1600: return 35;
+                case 1700: return 37;
+                case 1800: return 39;
+                case 1900: return 41;
+                case 2000: return 43;
+                case 2100: return 45;
+                default: return 5 + 2 * ((elo - 100) / 100);
+            }
+        } else if (isDraw) {
+            switch (elo) {
+                case 100: return 0;
+                case 200: return 0;
+                case 300: return 1;
+                case 400: return 2;
+                case 500: return 3;
+                case 600: return 4;
+                case 700: return 5;
+                case 800: return 6;
+                case 900: return 7;
+                case 1000: return 8;
+                case 1100: return 9;
+                case 1200: return 10;
+                case 1300: return 11;
+                case 1400: return 12;
+                case 1500: return 13;
+                case 1600: return 14;
+                case 1700: return 15;
+                case 1800: return 16;
+                case 1900: return 17;
+                case 2000: return 18;
+                case 2100: return 20;
+                default: return Math.max(0, (elo - 200) / 100);
+            }
+        } else {
+            switch (elo) {
+                case 100: return -7;
+                case 200: return -10;
+                case 300: return -13;
+                case 400: return -15;
+                case 500: return -17;
+                case 600: return -19;
+                case 700: return -21;
+                case 800: return -23;
+                case 900: return -25;
+                case 1000: return -27;
+                case 1100: return -29;
+                case 1200: return -31;
+                case 1300: return -33;
+                case 1400: return -35;
+                case 1500: return -37;
+                case 1600: return -39;
+                case 1700: return -41;
+                case 1800: return -43;
+                case 1900: return -45;
+                case 2000: return -47;
+                case 2100: return -50;
+                default: return -25;
+            }
+        }
+    }
+
+    private synchronized void updatePlayerInLocalCache(PlayerProfile activeProfile) {
+        if (activeProfile == null || activeProfile.getUid().isEmpty()) return;
+        List<PlayerProfile> cached = loadFromLocalCache();
+        if (cached == null) {
+            cached = new ArrayList<>();
+        }
+
+        boolean found = false;
+        for (int i = 0; i < cached.size(); i++) {
+            if (activeProfile.getUid().equals(cached.get(i).getUid())) {
+                cached.set(i, activeProfile);
+                found = true;
+                break;
+            }
+        }
+        if (!found && cached.size() < 100) {
+            cached.add(activeProfile);
+        }
+
+        Collections.sort(cached, (p1, p2) -> Long.compare(p2.getCurrentSeasonScore(), p1.getCurrentSeasonScore()));
+        saveToLocalCache(cached);
     }
 
     private void saveToLocalCache(List<PlayerProfile> list) {
@@ -230,7 +338,7 @@ public class LeaderboardRepository {
                 p.setDisplayName(obj.optString("displayName", "Guest"));
                 p.setAccountType(obj.optString("accountType", PlayerProfile.ACCOUNT_TYPE_GUEST));
                 p.setCurrentSeasonId(obj.optString("currentSeasonId", SeasonManager.getCurrentSeasonId()));
-                p.setCurrentSeasonScore(obj.optLong("currentSeasonScore", 1200L));
+                p.setCurrentSeasonScore(obj.optLong("currentSeasonScore", PlayerProfile.DEFAULT_RATING));
                 p.setTotalWins(obj.optInt("totalWins", 0));
                 p.setTotalLosses(obj.optInt("totalLosses", 0));
                 p.setTotalDraws(obj.optInt("totalDraws", 0));
