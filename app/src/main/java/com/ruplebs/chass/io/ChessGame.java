@@ -110,6 +110,18 @@ public final class ChessGame {
         remember();
     }
 
+    public void setupCustomPosition(char[] customBoard, Side toMove) {
+        System.arraycopy(customBoard, 0, board, 0, 64);
+        this.turn = toMove;
+        this.undoStack.clear();
+        this.moveHistory.clear();
+        this.outcome = Outcome.PLAYING;
+        this.resigned = false;
+        this.resignedSide = null;
+        this.lastMoveFrom = -1;
+        this.lastMoveTo = -1;
+    }
+
     public char pieceAt(int square) {
         return valid(square) ? board[square] : EMPTY;
     }

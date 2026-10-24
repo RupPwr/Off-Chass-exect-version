@@ -69,6 +69,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private static final String KEY_PIECES_THEME = "pieces_theme";
     private static final String KEY_ANIMATIONS = "animations_enabled";
     private static final String KEY_ARROW = "arrow_enabled";
+    public static final String KEY_HIGHLIGHT_LAST_MOVE = "highlight_last_move";
+    public static final String KEY_SHOW_COORDINATES = "show_coordinates";
+    public static final String KEY_CHECK_INDICATOR = "check_indicator";
+    public static final String KEY_ALWAYS_PROMOTE_QUEEN = "always_promote_queen";
+    public static final String KEY_SHOW_ARROW_MOVE = "show_arrow_move";
     private static final String KEY_ELO = "engine_elo";
     private static final String KEY_MODE = "game_mode";
     private static final String KEY_STAT_PLAYED = "stat_played";
@@ -241,9 +246,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private TextView tvSettingsEloLabel;
     private SeekBar sliderSettingsElo;
     private SwitchMaterial switchAnimations;
-    private SwitchMaterial switchArrow;
+    private SwitchMaterial switchHighlightLastMove;
+    private SwitchMaterial switchShowCoordinates;
+    private SwitchMaterial switchCheckIndicator;
+    private SwitchMaterial switchAlwaysPromoteToQueen;
+    private SwitchMaterial switchShowArrowToMove;
     private SwitchMaterial switchSound;
     private SwitchMaterial switchVibration;
+
+    private boolean highlightLastMove = true;
+    private boolean showCoordinates = true;
+    private boolean checkIndicator = true;
+    private boolean alwaysPromoteToQueen = false;
+    private boolean showArrowToMove = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -258,7 +273,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         currentBoardThemeIndex = themeIdx;
         currentPieceThemeIndex = pieceIdx;
         boolean animsEnabled = prefs.getBoolean(KEY_ANIMATIONS, true);
-        boolean arrowEnabled = prefs.getBoolean(KEY_ARROW, false);
+        highlightLastMove = prefs.getBoolean(KEY_HIGHLIGHT_LAST_MOVE, true);
+        showCoordinates = prefs.getBoolean(KEY_SHOW_COORDINATES, true);
+        checkIndicator = prefs.getBoolean(KEY_CHECK_INDICATOR, true);
+        alwaysPromoteToQueen = prefs.getBoolean(KEY_ALWAYS_PROMOTE_QUEEN, false);
+        showArrowToMove = prefs.getBoolean(KEY_SHOW_ARROW_MOVE, prefs.getBoolean(KEY_ARROW, false));
         engineElo = progressToElo(eloToProgress(prefs.getInt(KEY_ELO, 1400)));
         gameMode = prefs.getInt(KEY_MODE, MODE_PC_VS_PLAYER);
 
@@ -278,10 +297,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         chessBoardView.setThemeIndex(themeIdx);
         chessBoardView.setPieceThemeIndex(pieceIdx);
         chessBoardView.setAnimationsEnabled(animsEnabled);
-        chessBoardView.setShowTrajectoryArrow(arrowEnabled);
+        chessBoardView.setHighlightLastMove(highlightLastMove);
+        chessBoardView.setShowCoordinates(showCoordinates);
+        chessBoardView.setShowCheckIndicator(checkIndicator);
+        chessBoardView.setAlwaysPromoteToQueen(alwaysPromoteToQueen);
+        chessBoardView.setShowArrowToMove(showArrowToMove);
 
         // Sync settings UI switches and theme selector
-        syncSettingsUi(themeIdx, pieceIdx, animsEnabled, arrowEnabled, soundEnabled, hapticEnabled);
+        syncSettingsUi(themeIdx, pieceIdx, animsEnabled, soundEnabled, hapticEnabled);
 
         // Preload match stats
         refreshStatsUi();
@@ -412,8 +435,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         tvSettingsEloLabel = findViewById(R.id.tvSettingsEloLabel);
         sliderSettingsElo = findViewById(R.id.sliderSettingsElo);
+        switchHighlightLastMove = findViewById(R.id.switchHighlightLastMove);
+        switchShowCoordinates = findViewById(R.id.switchShowCoordinates);
+        switchCheckIndicator = findViewById(R.id.switchCheckIndicator);
+        switchAlwaysPromoteToQueen = findViewById(R.id.switchAlwaysPromoteToQueen);
+        switchShowArrowToMove = findViewById(R.id.switchShowArrowToMove);
         switchAnimations = findViewById(R.id.switchAnimations);
-        switchArrow = findViewById(R.id.switchArrow);
         switchSound = findViewById(R.id.switchSound);
         switchVibration = findViewById(R.id.switchVibration);
 
@@ -471,14 +498,40 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
 
+        switchHighlightLastMove.setOnCheckedChangeListener((btn, isChecked) -> {
+            highlightLastMove = isChecked;
+            chessBoardView.setHighlightLastMove(isChecked);
+            savePrefBoolean(KEY_HIGHLIGHT_LAST_MOVE, isChecked);
+        });
+
+        switchShowCoordinates.setOnCheckedChangeListener((btn, isChecked) -> {
+            showCoordinates = isChecked;
+            chessBoardView.setShowCoordinates(isChecked);
+            savePrefBoolean(KEY_SHOW_COORDINATES, isChecked);
+        });
+
+        switchCheckIndicator.setOnCheckedChangeListener((btn, isChecked) -> {
+            checkIndicator = isChecked;
+            chessBoardView.setShowCheckIndicator(isChecked);
+            savePrefBoolean(KEY_CHECK_INDICATOR, isChecked);
+        });
+
+        switchAlwaysPromoteToQueen.setOnCheckedChangeListener((btn, isChecked) -> {
+            alwaysPromoteToQueen = isChecked;
+            chessBoardView.setAlwaysPromoteToQueen(isChecked);
+            savePrefBoolean(KEY_ALWAYS_PROMOTE_QUEEN, isChecked);
+        });
+
+        switchShowArrowToMove.setOnCheckedChangeListener((btn, isChecked) -> {
+            showArrowToMove = isChecked;
+            chessBoardView.setShowArrowToMove(isChecked);
+            savePrefBoolean(KEY_SHOW_ARROW_MOVE, isChecked);
+            updateMoveHintArrow();
+        });
+
         switchAnimations.setOnCheckedChangeListener((btn, isChecked) -> {
             chessBoardView.setAnimationsEnabled(isChecked);
             savePrefBoolean(KEY_ANIMATIONS, isChecked);
-        });
-
-        switchArrow.setOnCheckedChangeListener((btn, isChecked) -> {
-            chessBoardView.setShowTrajectoryArrow(isChecked);
-            savePrefBoolean(KEY_ARROW, isChecked);
         });
 
         switchSound.setOnCheckedChangeListener((btn, isChecked) -> {
@@ -643,7 +696,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         updateUi();
     }
 
-    private void syncSettingsUi(int themeIdx, int pieceIdx, boolean anims, boolean arrow, boolean sound, boolean haptic) {
+    private void syncSettingsUi(int themeIdx, int pieceIdx, boolean anims, boolean sound, boolean haptic) {
         if (tvSelectedBoardTheme != null && themeIdx >= 0 && themeIdx < ChessBoardView.THEME_NAMES.length) {
             tvSelectedBoardTheme.setText(ChessBoardView.THEME_NAMES[themeIdx]);
         }
@@ -653,10 +706,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (themePreviewBoardView != null) {
             themePreviewBoardView.setThemes(themeIdx, pieceIdx);
         }
-        switchAnimations.setChecked(anims);
-        switchArrow.setChecked(arrow);
-        switchSound.setChecked(sound);
-        switchVibration.setChecked(haptic);
+        if (switchHighlightLastMove != null) switchHighlightLastMove.setChecked(highlightLastMove);
+        if (switchShowCoordinates != null) switchShowCoordinates.setChecked(showCoordinates);
+        if (switchCheckIndicator != null) switchCheckIndicator.setChecked(checkIndicator);
+        if (switchAlwaysPromoteToQueen != null) switchAlwaysPromoteToQueen.setChecked(alwaysPromoteToQueen);
+        if (switchShowArrowToMove != null) switchShowArrowToMove.setChecked(showArrowToMove);
+        if (switchAnimations != null) switchAnimations.setChecked(anims);
+        if (switchSound != null) switchSound.setChecked(sound);
+        if (switchVibration != null) switchVibration.setChecked(haptic);
     }
 
     private void showBoardSelectionDialog() {
@@ -931,6 +988,35 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
 
         chessBoardView.invalidate();
+        updateMoveHintArrow();
+    }
+
+    private void updateMoveHintArrow() {
+        if (!showArrowToMove || game == null || game.isGameOver()) {
+            chessBoardView.clearHintMove();
+            return;
+        }
+
+        aiExecutor.execute(() -> {
+            try {
+                String bestUci = ChessEngine.computeBestMove(game, 1000);
+                if (bestUci != null && bestUci.length() >= 4) {
+                    int from = ChessGame.parse(bestUci.substring(0, 2));
+                    int to = ChessGame.parse(bestUci.substring(2, 4));
+                    mainHandler.post(() -> {
+                        if (showArrowToMove && game != null && !game.isGameOver()) {
+                            chessBoardView.setHintMove(from, to);
+                        } else {
+                            chessBoardView.clearHintMove();
+                        }
+                    });
+                } else {
+                    mainHandler.post(() -> chessBoardView.clearHintMove());
+                }
+            } catch (Exception e) {
+                mainHandler.post(() -> chessBoardView.clearHintMove());
+            }
+        });
     }
 
     private void showBanner(int iconRes, int tintRes, String text, int backgroundRes) {
@@ -1068,7 +1154,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     @Override
     public void onPromotionRequested(int from, int to) {
-        showPromotionDialog(from, to);
+        if (alwaysPromoteToQueen || chessBoardView.isAlwaysPromoteToQueen()) {
+            chessBoardView.executePromotionMove(from, to, 'Q');
+        } else {
+            showPromotionDialog(from, to);
+        }
     }
 
     private void triggerAiMove() {

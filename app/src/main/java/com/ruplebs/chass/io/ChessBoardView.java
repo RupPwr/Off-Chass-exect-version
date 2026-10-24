@@ -67,6 +67,15 @@ public final class ChessBoardView extends View {
     private boolean animationsEnabled = true;
     private boolean showTrajectoryArrow = false;
 
+    // Game settings options
+    private boolean highlightLastMove = true;
+    private boolean showCoordinates = true;
+    private boolean showCheckIndicator = true;
+    private boolean alwaysPromoteToQueen = false;
+    private boolean showArrowToMove = false;
+    private int hintFromSq = -1;
+    private int hintToSq = -1;
+
     private float left, top, sqSize;
 
     // Smooth piece move animation
@@ -204,6 +213,63 @@ public final class ChessBoardView extends View {
         invalidate();
     }
 
+    public boolean isHighlightLastMove() {
+        return highlightLastMove;
+    }
+
+    public void setHighlightLastMove(boolean highlight) {
+        this.highlightLastMove = highlight;
+        invalidate();
+    }
+
+    public boolean isShowCoordinates() {
+        return showCoordinates;
+    }
+
+    public void setShowCoordinates(boolean show) {
+        this.showCoordinates = show;
+        invalidate();
+    }
+
+    public boolean isShowCheckIndicator() {
+        return showCheckIndicator;
+    }
+
+    public void setShowCheckIndicator(boolean show) {
+        this.showCheckIndicator = show;
+        invalidate();
+    }
+
+    public boolean isAlwaysPromoteToQueen() {
+        return alwaysPromoteToQueen;
+    }
+
+    public void setAlwaysPromoteToQueen(boolean always) {
+        this.alwaysPromoteToQueen = always;
+    }
+
+    public boolean isShowArrowToMove() {
+        return showArrowToMove;
+    }
+
+    public void setShowArrowToMove(boolean show) {
+        this.showArrowToMove = show;
+        this.showTrajectoryArrow = show;
+        invalidate();
+    }
+
+    public void setHintMove(int from, int to) {
+        this.hintFromSq = from;
+        this.hintToSq = to;
+        invalidate();
+    }
+
+    public void clearHintMove() {
+        this.hintFromSq = -1;
+        this.hintToSq = -1;
+        invalidate();
+    }
+
     public void clearSelection() {
         selected = -1;
         targets = Collections.emptySet();
@@ -241,7 +307,7 @@ public final class ChessBoardView extends View {
         }
 
         // 2. Highlight Last Move Squares
-        if (game.getLastMoveFrom() >= 0 && game.getLastMoveTo() >= 0) {
+        if (highlightLastMove && game.getLastMoveFrom() >= 0 && game.getLastMoveTo() >= 0) {
             int lastFrom = game.getLastMoveFrom();
             int lastTo = game.getLastMoveTo();
 
@@ -259,15 +325,17 @@ public final class ChessBoardView extends View {
         }
 
         // 3. Highlight Checked King (Crimson Radiant Alert)
-        int checkedKing = game.getKingSquareInCheck();
-        if (checkedKing >= 0) {
-            pHighlight.setColor(Color.argb(190, 220, 38, 38));
-            drawSquareHighlight(canvas, checkedKing, pHighlight);
+        if (showCheckIndicator) {
+            int checkedKing = game.getKingSquareInCheck();
+            if (checkedKing >= 0) {
+                pHighlight.setColor(Color.argb(190, 220, 38, 38));
+                drawSquareHighlight(canvas, checkedKing, pHighlight);
 
-            pStroke.setColor(Color.rgb(254, 202, 202));
-            pStroke.setStyle(Paint.Style.STROKE);
-            pStroke.setStrokeWidth(sqSize * 0.08f);
-            drawSquareHighlight(canvas, checkedKing, pStroke);
+                pStroke.setColor(Color.rgb(254, 202, 202));
+                pStroke.setStyle(Paint.Style.STROKE);
+                pStroke.setStrokeWidth(sqSize * 0.08f);
+                drawSquareHighlight(canvas, checkedKing, pStroke);
+            }
         }
 
         // 4. Highlight Selected Square (Vibrant Gold Border & Fill)
@@ -281,9 +349,13 @@ public final class ChessBoardView extends View {
             drawSquareHighlight(canvas, selected, pStroke);
         }
 
-        // 5. Draw Directional Arrow for Last Move (when not in middle of animation)
-        if (showTrajectoryArrow && !isAnimating && game.getLastMoveFrom() >= 0 && game.getLastMoveTo() >= 0) {
-            drawMoveArrow(canvas, game.getLastMoveFrom(), game.getLastMoveTo());
+        // 5. Draw Directional Arrow (when not in middle of animation)
+        if ((showArrowToMove || showTrajectoryArrow) && !isAnimating) {
+            if (hintFromSq >= 0 && hintToSq >= 0) {
+                drawMoveArrow(canvas, hintFromSq, hintToSq, Color.argb(200, 16, 185, 129));
+            } else if (game.getLastMoveFrom() >= 0 && game.getLastMoveTo() >= 0) {
+                drawMoveArrow(canvas, game.getLastMoveFrom(), game.getLastMoveTo(), Color.argb(175, 245, 158, 11));
+            }
         }
 
         // 6. Draw Legal Target Markers
@@ -311,23 +383,25 @@ public final class ChessBoardView extends View {
         }
 
         // 7. Draw Coordinate Labels
-        pLabel.setTextSize(sqSize * 0.16f);
-        for (int n = 0; n < 8; n++) {
-            // Rank labels (numbers 1-8)
-            int rankNum = isFlipped ? n + 1 : 8 - n;
-            int rankColor = (n & 1) == 0 ? colDark : colLight;
-            pLabel.setColor(rankColor);
-            canvas.drawText(String.valueOf(rankNum),
-                    left + sqSize * 0.10f,
-                    top + n * sqSize + sqSize * 0.22f, pLabel);
+        if (showCoordinates) {
+            pLabel.setTextSize(sqSize * 0.16f);
+            for (int n = 0; n < 8; n++) {
+                // Rank labels (numbers 1-8)
+                int rankNum = isFlipped ? n + 1 : 8 - n;
+                int rankColor = (n & 1) == 0 ? colDark : colLight;
+                pLabel.setColor(rankColor);
+                canvas.drawText(String.valueOf(rankNum),
+                        left + sqSize * 0.10f,
+                        top + n * sqSize + sqSize * 0.22f, pLabel);
 
-            // File labels (letters a-h)
-            char fileChar = (char) (isFlipped ? 'h' - n : 'a' + n);
-            int fileColor = ((n + 7) & 1) == 0 ? colDark : colLight;
-            pLabel.setColor(fileColor);
-            canvas.drawText(String.valueOf(fileChar),
-                    left + (n + 1) * sqSize - sqSize * 0.12f,
-                    top + 8 * sqSize - sqSize * 0.08f, pLabel);
+                // File labels (letters a-h)
+                char fileChar = (char) (isFlipped ? 'h' - n : 'a' + n);
+                int fileColor = ((n + 7) & 1) == 0 ? colDark : colLight;
+                pLabel.setColor(fileColor);
+                canvas.drawText(String.valueOf(fileChar),
+                        left + (n + 1) * sqSize - sqSize * 0.12f,
+                        top + 8 * sqSize - sqSize * 0.08f, pLabel);
+            }
         }
 
         // 8. Draw Chess Pieces (using XML Vector Drawables)
@@ -410,6 +484,10 @@ public final class ChessBoardView extends View {
     }
 
     private void drawMoveArrow(Canvas canvas, int fromSq, int toSq) {
+        drawMoveArrow(canvas, fromSq, toSq, Color.argb(175, 245, 158, 11));
+    }
+
+    private void drawMoveArrow(Canvas canvas, int fromSq, int toSq, int arrowColor) {
         int fromR = fromSq / 8;
         int fromC = fromSq % 8;
         int fromDispR = isFlipped ? 7 - fromR : fromR;
@@ -450,7 +528,7 @@ public final class ChessBoardView extends View {
         float shaftEndX = tipX - ux * (headLen * 0.5f);
         float shaftEndY = tipY - uy * (headLen * 0.5f);
 
-        pArrow.setColor(Color.argb(175, 245, 158, 11)); // Amber
+        pArrow.setColor(arrowColor);
         pArrow.setStrokeWidth(sqSize * 0.11f);
         pArrow.setStyle(Paint.Style.STROKE);
         pArrow.setStrokeCap(Paint.Cap.ROUND);
@@ -536,6 +614,10 @@ public final class ChessBoardView extends View {
 
     private void attemptMove(int from, int to) {
         if (game.isPromotionMove(from, to)) {
+            if (alwaysPromoteToQueen) {
+                executePromotionMove(from, to, 'Q');
+                return;
+            }
             clearSelection();
             if (listener != null) {
                 listener.onPromotionRequested(from, to);
