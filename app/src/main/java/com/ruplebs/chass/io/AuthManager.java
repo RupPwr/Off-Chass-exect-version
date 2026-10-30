@@ -148,6 +148,17 @@ public class AuthManager {
                         // Create fallback local profile for Google user
                         PlayerProfile fallback = new PlayerProfile(user.getUid(), (user.getDisplayName() != null) ? user.getDisplayName() : "Player", PlayerProfile.ACCOUNT_TYPE_GOOGLE);
                         fallback.setPlayerUid(PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid()));
+                        if (mAppContext != null) {
+                            SharedPreferences p = mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                            long cachedElo = p.getLong("player_elo_rating_" + user.getUid(), PlayerProfile.DEFAULT_RATING);
+                            fallback.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, cachedElo)));
+                            fallback.setTotalWins(p.getInt("stat_wins_" + user.getUid(), 0));
+                            fallback.setTotalLosses(p.getInt("stat_losses_" + user.getUid(), 0));
+                            fallback.setTotalDraws(p.getInt("stat_draws_" + user.getUid(), 0));
+                            fallback.setCountry(p.getString("player_country_" + user.getUid(), "India"));
+                            fallback.setChessLevel(p.getString("player_level_" + user.getUid(), "Beginner"));
+                            fallback.setProfileCompleted(p.getBoolean("profile_completed_" + user.getUid(), true));
+                        }
                         mCurrentProfile = fallback;
                         notifyStateChanged(user, mCurrentProfile);
                     }
@@ -383,15 +394,45 @@ public class AuthManager {
                     saveProfile(profile, null);
                 }
 
-                // Check for season rollover (e.g., transition from 2026-H1 to 2026-H2)
+                // Check for season rollover: update season ID without wiping earned rating!
                 String currentSeason = SeasonManager.getCurrentSeasonId();
                 if (!currentSeason.equals(profile.getCurrentSeasonId())) {
                     profile.setCurrentSeasonId(currentSeason);
-                    profile.setCurrentSeasonScore(PlayerProfile.DEFAULT_RATING); // Reset seasonal score to default 250 base
                     profile.setUpdatedAt(System.currentTimeMillis());
                     saveProfile(profile, null);
                 }
 
+                // Synchronize with local cache: check if offline games were played
+                if (mAppContext != null) {
+                    SharedPreferences p = mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    long localScore = p.getLong("player_elo_rating_" + user.getUid(), -1L);
+                    int localWins = p.getInt("stat_wins_" + user.getUid(), -1);
+                    int localLosses = p.getInt("stat_losses_" + user.getUid(), -1);
+                    int localDraws = p.getInt("stat_draws_" + user.getUid(), -1);
+
+                    int localGames = (localWins >= 0 ? localWins : 0) + (localLosses >= 0 ? localLosses : 0) + (localDraws >= 0 ? localDraws : 0);
+                    int serverGames = profile.getTotalWins() + profile.getTotalLosses() + profile.getTotalDraws();
+
+                    if (localGames > serverGames && localScore >= 0L) {
+                        // Offline games were played locally: sync local rating to Firestore
+                        profile.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, localScore)));
+                        if (localWins >= 0) profile.setTotalWins(localWins);
+                        if (localLosses >= 0) profile.setTotalLosses(localLosses);
+                        if (localDraws >= 0) profile.setTotalDraws(localDraws);
+                        profile.setUpdatedAt(System.currentTimeMillis());
+                        saveProfile(profile, null);
+                    } else {
+                        // Server is up to date: store server score in local cache
+                        p.edit()
+                                .putLong("player_elo_rating_" + user.getUid(), profile.getCurrentSeasonScore())
+                                .putInt("stat_wins_" + user.getUid(), profile.getTotalWins())
+                                .putInt("stat_losses_" + user.getUid(), profile.getTotalLosses())
+                                .putInt("stat_draws_" + user.getUid(), profile.getTotalDraws())
+                                .apply();
+                    }
+                }
+
+                profile.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, profile.getCurrentSeasonScore())));
                 if (callback != null) callback.onSuccess(profile);
             } else {
                 // Document does not exist: Create initial Google account document with 250 base rating
@@ -401,6 +442,14 @@ public class AuthManager {
 
                 PlayerProfile newProfile = new PlayerProfile(user.getUid(), displayName, PlayerProfile.ACCOUNT_TYPE_GOOGLE);
                 newProfile.setPlayerUid(PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid()));
+                newProfile.setCurrentSeasonScore(PlayerProfile.DEFAULT_RATING);
+
+                if (mAppContext != null) {
+                    mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                            .putLong("player_elo_rating_" + user.getUid(), PlayerProfile.DEFAULT_RATING)
+                            .apply();
+                }
+
                 saveProfile(newProfile, callback);
             }
         });
@@ -502,7 +551,7 @@ public class AuthManager {
                 .putString(PREF_GUEST_AVATAR, profile.getAvatarId())
                 .putString(PREF_GUEST_COUNTRY, profile.getCountry())
                 .putString(PREF_GUEST_LEVEL, profile.getChessLevel())
-                .putLong(PREF_GUEST_RATING, profile.getCurrentSeasonScore())
+                .putLong(PREF_GUEST_RATING, Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, profile.getCurrentSeasonScore())))
                 .putInt(PREF_GUEST_WINS, profile.getTotalWins())
                 .putInt(PREF_GUEST_LOSSES, profile.getTotalLosses())
                 .putInt(PREF_GUEST_DRAWS, profile.getTotalDraws())
@@ -540,7 +589,7 @@ public class AuthManager {
         guest.setAvatarId(avatarId);
         guest.setCountry(country);
         guest.setChessLevel(level);
-        guest.setCurrentSeasonScore(rating);
+        guest.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, rating)));
         guest.setTotalWins(wins);
         guest.setTotalLosses(losses);
         guest.setTotalDraws(draws);

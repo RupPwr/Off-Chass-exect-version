@@ -248,28 +248,86 @@ public class PlayerProfileTest {
                 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000,
                 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100
         };
-        int[] expectedWins = {
-                5, 7, 9, 11, 13, 15, 17, 19, 21, 23,
-                25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45
-        };
-        int[] expectedLosses = {
-                -7, -10, -13, -15, -17, -19, -21, -23, -25, -27,
-                -29, -31, -33, -35, -37, -39, -41, -43, -45, -47, -50
-        };
-        int[] expectedDraws = {
-                0, 0, 1, 2, 3, 4, 5, 6, 7, 8,
-                9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20
-        };
 
-        for (int i = 0; i < elos.length; i++) {
-            int elo = elos[i];
-            assertEquals("Win points mismatch for " + elo, expectedWins[i],
-                    LeaderboardRepository.calculateMatchPointsDelta(true, false, elo));
-            assertEquals("Loss points mismatch for " + elo, expectedLosses[i],
-                    LeaderboardRepository.calculateMatchPointsDelta(false, false, elo));
-            assertEquals("Draw points mismatch for " + elo, expectedDraws[i],
-                    LeaderboardRepository.calculateMatchPointsDelta(false, true, elo));
+        long playerRating = 250L;
+        int prevWinDelta = -1;
+        int prevLossDeltaAbs = 999;
+
+        for (int opponentElo : elos) {
+            int winDelta = LeaderboardRepository.calculateEloDelta(playerRating, opponentElo, true, false);
+            int lossDelta = LeaderboardRepository.calculateEloDelta(playerRating, opponentElo, false, false);
+            int drawDelta = LeaderboardRepository.calculateEloDelta(playerRating, opponentElo, false, true);
+
+            // Win delta must always be positive and non-decreasing against higher rated opponents
+            assertTrue("Win delta must be positive at " + opponentElo, winDelta > 0);
+            assertTrue("Win delta should non-decrease against higher Elo at " + opponentElo, winDelta >= prevWinDelta);
+            prevWinDelta = winDelta;
+
+            // Loss delta must always be negative and loss penalty magnitude must be smaller against higher rated opponents
+            assertTrue("Loss delta must be negative at " + opponentElo, lossDelta < 0);
+            assertTrue("Loss penalty should be smaller against higher rated opponents at " + opponentElo,
+                    Math.abs(lossDelta) <= prevLossDeltaAbs);
+            prevLossDeltaAbs = Math.abs(lossDelta);
+
+            // Bounds check for each outcome
+            long newWinRating = playerRating + winDelta;
+            long newLossRating = playerRating + lossDelta;
+            long newDrawRating = playerRating + drawDelta;
+
+            assertTrue(newWinRating >= 0 && newWinRating <= 2100);
+            assertTrue(newLossRating >= 0 && newLossRating <= 2100);
+            assertTrue(newDrawRating >= 0 && newDrawRating <= 2100);
         }
+    }
+
+    @Test
+    public void testEloStrictBoundariesAndClamping() {
+        // 1. Elo at 0 stays at 0 when losing
+        int lossAtZero = LeaderboardRepository.calculateEloDelta(0L, 100, false, false);
+        assertEquals(0, lossAtZero);
+        assertEquals(0L, Math.max(0L, Math.min(2100L, 0L + lossAtZero)));
+
+        // 2. Elo at 5 drops to exactly 0 when losing
+        int lossAtFive = LeaderboardRepository.calculateEloDelta(5L, 100, false, false);
+        assertEquals(-5, lossAtFive);
+        assertEquals(0L, 5L + lossAtFive);
+
+        // 3. Elo at 2100 stays at 2100 when winning
+        int winAt2100 = LeaderboardRepository.calculateEloDelta(2100L, 2100, true, false);
+        assertEquals(0, winAt2100);
+        assertEquals(2100L, Math.max(0L, Math.min(2100L, 2100L + winAt2100)));
+
+        // 4. Elo at 2098 caps at exactly 2100 when winning
+        int winAt2098 = LeaderboardRepository.calculateEloDelta(2098L, 2100, true, false);
+        assertEquals(2, winAt2098);
+        assertEquals(2100L, 2098L + winAt2098);
+
+        // 5. Direct PlayerProfile clamping
+        PlayerProfile p = new PlayerProfile();
+        p.setCurrentSeasonScore(-500L);
+        assertEquals(0L, p.getCurrentSeasonScore());
+
+        p.setCurrentSeasonScore(9999L);
+        assertEquals(2100L, p.getCurrentSeasonScore());
+
+        p.setCurrentSeasonScore(1250L);
+        assertEquals(1250L, p.getCurrentSeasonScore());
+    }
+
+    @Test
+    public void testEloDrawOutcomesDependOnOpponentRating() {
+        long playerRating = 250L;
+        // Drawing against higher-rated AI gains points
+        int drawAgainstStrong = LeaderboardRepository.calculateEloDelta(playerRating, 1000, false, true);
+        assertTrue(drawAgainstStrong > 0);
+
+        // Drawing against equal AI gives 0
+        int drawAgainstEqual = LeaderboardRepository.calculateEloDelta(playerRating, 250, false, true);
+        assertEquals(0, drawAgainstEqual);
+
+        // Drawing against lower-rated AI loses points
+        int drawAgainstWeak = LeaderboardRepository.calculateEloDelta(playerRating, 100, false, true);
+        assertTrue(drawAgainstWeak < 0);
     }
 
     @Test

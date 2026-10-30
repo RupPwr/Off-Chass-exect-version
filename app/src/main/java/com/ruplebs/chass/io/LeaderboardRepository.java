@@ -38,6 +38,12 @@ public class LeaderboardRepository {
 
     private final FirebaseFirestore mDb;
     private final SharedPreferences mPrefs;
+    private final Context mAppContext;
+
+    public static final long MIN_ELO = 0L;
+    public static final long MAX_ELO = 2100L;
+    public static final long DEFAULT_ELO = 250L;
+    public static final int K_FACTOR = 32;
 
     public interface LeaderboardCallback {
         void onSuccess(List<PlayerProfile> players, boolean isFromCache);
@@ -51,7 +57,8 @@ public class LeaderboardRepository {
 
     private LeaderboardRepository(Context context) {
         mDb = FirebaseFirestore.getInstance();
-        mPrefs = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        mAppContext = context.getApplicationContext();
+        mPrefs = mAppContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
 
     public static synchronized LeaderboardRepository getInstance(Context context) {
@@ -176,8 +183,9 @@ public class LeaderboardRepository {
             return;
         }
 
-        // Calculate score delta based on PC difficulty Elo and outcome
-        int delta = calculateMatchPointsDelta(isWin, isDraw, aiElo);
+        long currentScore = profile.getCurrentSeasonScore();
+        // Calculate score delta based on player rating, PC difficulty Elo, and outcome using standard Elo formula
+        int delta = calculateEloDelta(currentScore, aiElo, isWin, isDraw);
         if (isWin) {
             profile.setTotalWins(profile.getTotalWins() + 1);
         } else if (isDraw) {
@@ -186,12 +194,27 @@ public class LeaderboardRepository {
             profile.setTotalLosses(profile.getTotalLosses() + 1);
         }
 
-        long newScore = Math.max(100L, Math.min(9999L, profile.getCurrentSeasonScore() + delta));
+        long newScore = Math.max(MIN_ELO, Math.min(MAX_ELO, currentScore + delta));
         profile.setCurrentSeasonScore(newScore);
         profile.setUpdatedAt(System.currentTimeMillis());
 
         final long finalScore = newScore;
         final int finalDelta = delta;
+
+        // Immediately persist to local SharedPreferences for offline and restart safety
+        Context ctx = mAppContext;
+        if (ctx != null) {
+            SharedPreferences p = ctx.getSharedPreferences(AuthManager.PREFS_NAME, Context.MODE_PRIVATE);
+            p.edit()
+                    .putLong("player_elo_rating_" + user.getUid(), finalScore)
+                    .putInt("stat_wins_" + user.getUid(), profile.getTotalWins())
+                    .putInt("stat_losses_" + user.getUid(), profile.getTotalLosses())
+                    .putInt("stat_draws_" + user.getUid(), profile.getTotalDraws())
+                    .apply();
+            if (!profile.isGoogleAccount()) {
+                AuthManager.getInstance().backupGuestProfile(ctx, profile);
+            }
+        }
 
         // GUEST MODE: Gameplay, win/loss stats and local rating continue normally,
         // but guest accounts must NEVER create an entry in the Leaderboard or Firestore.
@@ -211,96 +234,65 @@ public class LeaderboardRepository {
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Failed to sync score to Firestore: " + e.getMessage());
-                    // Report failure so UI can show appropriate feedback
-                    if (callback != null) callback.onError("Score save failed: " + e.getMessage());
+                    // Report success with local score so UI and stats update even if offline
+                    if (callback != null) callback.onScoreUpdated(finalScore, finalDelta);
                 });
     }
 
     /**
-     * Calculates the exact rating points delta based on PC difficulty Elo.
-     * Maps all 21 difficulty tiers (100-2100) to the exact points table specified:
-     * - Win: +5 (at 100 Elo) to +45 (at 2100 Elo)
-     * - Loss: -7 (at 100 Elo) to -50 (at 2100 Elo)
-     * - Draw: 0 pts for 100-200 Elo (at/below base 250 rating), scaling +1 to +20 pts for 300-2100 Elo.
+     * Calculates the exact rating delta using standard Elo formula:
+     * Expected score E_A = 1.0 / (1.0 + 10 ^ ((opponentElo - playerRating) / 400.0))
+     * Delta = K * (Actual - Expected)
+     * Win: Actual = 1.0
+     * Draw: Actual = 0.5
+     * Loss: Actual = 0.0
+     * Result is strictly clamped so player rating stays within [MIN_ELO (0), MAX_ELO (2100)].
      */
-    public static int calculateMatchPointsDelta(boolean isWin, boolean isDraw, int aiElo) {
-        int elo = Math.max(100, Math.min(2100, Math.round(aiElo / 100f) * 100));
+    public static int calculateEloDelta(long playerRating, int opponentElo, boolean isWin, boolean isDraw) {
+        long rA = Math.max(MIN_ELO, Math.min(MAX_ELO, playerRating));
+        long rB = Math.max(100L, Math.min(MAX_ELO, opponentElo));
+
+        double exponent = (rB - rA) / 400.0;
+        double expectedScore = 1.0 / (1.0 + Math.pow(10.0, exponent));
+
+        double actualScore;
         if (isWin) {
-            switch (elo) {
-                case 100: return 5;
-                case 200: return 7;
-                case 300: return 9;
-                case 400: return 11;
-                case 500: return 13;
-                case 600: return 15;
-                case 700: return 17;
-                case 800: return 19;
-                case 900: return 21;
-                case 1000: return 23;
-                case 1100: return 25;
-                case 1200: return 27;
-                case 1300: return 29;
-                case 1400: return 31;
-                case 1500: return 33;
-                case 1600: return 35;
-                case 1700: return 37;
-                case 1800: return 39;
-                case 1900: return 41;
-                case 2000: return 43;
-                case 2100: return 45;
-                default: return 5 + 2 * ((elo - 100) / 100);
-            }
+            actualScore = 1.0;
         } else if (isDraw) {
-            switch (elo) {
-                case 100: return 0;
-                case 200: return 0;
-                case 300: return 1;
-                case 400: return 2;
-                case 500: return 3;
-                case 600: return 4;
-                case 700: return 5;
-                case 800: return 6;
-                case 900: return 7;
-                case 1000: return 8;
-                case 1100: return 9;
-                case 1200: return 10;
-                case 1300: return 11;
-                case 1400: return 12;
-                case 1500: return 13;
-                case 1600: return 14;
-                case 1700: return 15;
-                case 1800: return 16;
-                case 1900: return 17;
-                case 2000: return 18;
-                case 2100: return 20;
-                default: return Math.max(0, (elo - 200) / 100);
-            }
+            actualScore = 0.5;
         } else {
-            switch (elo) {
-                case 100: return -7;
-                case 200: return -10;
-                case 300: return -13;
-                case 400: return -15;
-                case 500: return -17;
-                case 600: return -19;
-                case 700: return -21;
-                case 800: return -23;
-                case 900: return -25;
-                case 1000: return -27;
-                case 1100: return -29;
-                case 1200: return -31;
-                case 1300: return -33;
-                case 1400: return -35;
-                case 1500: return -37;
-                case 1600: return -39;
-                case 1700: return -41;
-                case 1800: return -43;
-                case 1900: return -45;
-                case 2000: return -47;
-                case 2100: return -50;
-                default: return -25;
-            }
+            actualScore = 0.0;
         }
+
+        double rawDelta = K_FACTOR * (actualScore - expectedScore);
+        int delta = (int) Math.round(rawDelta);
+
+        // Ensure minimum 1 pt change for decisive games unless already clamped
+        if (isWin && delta < 1) {
+            delta = 1;
+        } else if (!isWin && !isDraw && delta > -1) {
+            delta = -1;
+        }
+
+        // Clamp delta so playerRating + delta stays strictly between MIN_ELO (0) and MAX_ELO (2100)
+        long target = rA + delta;
+        if (target > MAX_ELO) {
+            delta = (int) (MAX_ELO - rA);
+        } else if (target < MIN_ELO) {
+            delta = (int) (MIN_ELO - rA);
+        }
+
+        return delta;
+    }
+
+    public static int calculateMatchPointsDelta(boolean isWin, boolean isDraw, int aiElo) {
+        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
+        long rating = (profile != null) ? profile.getCurrentSeasonScore() : DEFAULT_ELO;
+        return calculateEloDelta(rating, aiElo, isWin, isDraw);
+    }
+
+    public static int calculateMatchPointsDelta(long playerRating, boolean isWin, boolean isDraw, int aiElo) {
+        return calculateEloDelta(playerRating, aiElo, isWin, isDraw);
     }
 
     private synchronized void updatePlayerInLocalCache(PlayerProfile activeProfile) {

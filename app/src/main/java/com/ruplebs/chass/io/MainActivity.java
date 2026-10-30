@@ -1527,8 +1527,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 isScoreSyncedForMatch = true;
                 PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
                 lastMatchPreviousRating = (profile != null) ? profile.getCurrentSeasonScore() : 250L;
-                lastMatchDelta = LeaderboardRepository.calculateMatchPointsDelta(isHumanWin, isDraw, engineElo);
-                lastMatchNewRating = Math.max(100L, Math.min(9999L, lastMatchPreviousRating + lastMatchDelta));
+                lastMatchDelta = LeaderboardRepository.calculateEloDelta(lastMatchPreviousRating, engineElo, isHumanWin, isDraw);
+                lastMatchNewRating = Math.max(LeaderboardRepository.MIN_ELO, Math.min(LeaderboardRepository.MAX_ELO, lastMatchPreviousRating + lastMatchDelta));
 
                 LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
                     @Override
@@ -1539,7 +1539,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                     }
 
                     @Override
-                    public void onError(String errorMessage) {}
+                    public void onError(String errorMessage) {
+                        mainHandler.post(() -> {
+                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
+                        });
+                    }
                 });
             }
         } else {
@@ -1764,8 +1768,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 isScoreSyncedForMatch = true;
                 PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
                 lastMatchPreviousRating = (profile != null) ? profile.getCurrentSeasonScore() : 250L;
-                lastMatchDelta = LeaderboardRepository.calculateMatchPointsDelta(isHumanWin, isDraw, engineElo);
-                lastMatchNewRating = Math.max(100L, Math.min(9999L, lastMatchPreviousRating + lastMatchDelta));
+                lastMatchDelta = LeaderboardRepository.calculateEloDelta(lastMatchPreviousRating, engineElo, isHumanWin, isDraw);
+                lastMatchNewRating = Math.max(LeaderboardRepository.MIN_ELO, Math.min(LeaderboardRepository.MAX_ELO, lastMatchPreviousRating + lastMatchDelta));
 
                 LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
                     @Override
@@ -1776,7 +1780,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                     }
 
                     @Override
-                    public void onError(String errorMessage) {}
+                    public void onError(String errorMessage) {
+                        mainHandler.post(() -> {
+                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
+                        });
+                    }
                 });
             }
 
@@ -1987,8 +1995,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                         // Restore locally cached rating if network failed or on offline launch
                         if (profile != null) {
                             long cachedScore = p.getLong(KEY_PLAYER_RATING + "_" + user.getUid(), -1L);
-                            if (cachedScore >= 100L && profile.getCurrentSeasonScore() == PlayerProfile.DEFAULT_RATING && cachedScore != PlayerProfile.DEFAULT_RATING) {
-                                profile.setCurrentSeasonScore(cachedScore);
+                            if (cachedScore >= 0L && profile.getCurrentSeasonScore() == PlayerProfile.DEFAULT_RATING && cachedScore != PlayerProfile.DEFAULT_RATING) {
+                                profile.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, cachedScore)));
                             }
                         }
                         boolean isCompleted = (profile != null && profile.isProfileCompleted())

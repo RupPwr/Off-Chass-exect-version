@@ -21,6 +21,8 @@ public class PlayerProfile {
             "Advanced",
             "Expert"
     };
+    public static final long MIN_RATING = 0L;
+    public static final long MAX_RATING = 2100L;
     public static final long DEFAULT_RATING = 250L;
 
     private String uid;
@@ -173,7 +175,8 @@ public class PlayerProfile {
         Object seasonObj = map.get("currentSeasonId");
         profile.currentSeasonId = (seasonObj != null) ? String.valueOf(seasonObj) : SeasonManager.getCurrentSeasonId();
 
-        profile.currentSeasonScore = getLongValue(map.get("currentSeasonScore"), DEFAULT_RATING);
+        long rawScore = getLongValue(map.get("currentSeasonScore"), DEFAULT_RATING);
+        profile.currentSeasonScore = Math.max(MIN_RATING, Math.min(MAX_RATING, rawScore));
         profile.totalWins = (int) getLongValue(map.get("totalWins"), 0L);
         profile.totalLosses = (int) getLongValue(map.get("totalLosses"), 0L);
         profile.totalDraws = (int) getLongValue(map.get("totalDraws"), 0L);
@@ -231,7 +234,9 @@ public class PlayerProfile {
     public void setCurrentSeasonId(String currentSeasonId) { this.currentSeasonId = currentSeasonId; }
 
     public long getCurrentSeasonScore() { return currentSeasonScore; }
-    public void setCurrentSeasonScore(long currentSeasonScore) { this.currentSeasonScore = currentSeasonScore; }
+    public void setCurrentSeasonScore(long currentSeasonScore) {
+        this.currentSeasonScore = Math.max(MIN_RATING, Math.min(MAX_RATING, currentSeasonScore));
+    }
 
     public int getTotalWins() { return totalWins; }
     public void setTotalWins(int totalWins) { this.totalWins = totalWins; }
