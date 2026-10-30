@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
@@ -16,7 +17,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingStart="16dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp">
 
             <!-- 1. Header Row with Title and Close Button -->
             <LinearLayout
@@ -36,31 +40,31 @@
                     android:singleLine="true"
                     android:text="PLAYER PROFILE"
                     android:textColor="@color/text_primary"
-                    android:textSize="17sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/btnCloseProfileDialog"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:gravity="center"
                     android:text="✕"
                     android:textColor="@color/text_secondary"
-                    android:textSize="18sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
 
             <!-- 2. Avatar & Account Status Summary -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
                 <FrameLayout
                     android:id="@+id/btnProfileDialogAvatarContainer"
-                    android:layout_width="76dp"
-                    android:layout_height="76dp"
+                    android:layout_width="62dp"
+                    android:layout_height="62dp"
                     android:background="@drawable/bg_avatar_circle"
                     android:clickable="true"
                     android:focusable="true">
@@ -70,18 +74,18 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:layout_gravity="center"
-                        android:padding="3dp"
-                        android:scaleType="fitCenter"
-                        android:contentDescription="Profile Photo" />
+                        android:contentDescription="Profile Photo"
+                        android:padding="2dp"
+                        android:scaleType="fitCenter" />
 
                     <ImageView
                         android:id="@+id/ivProfileDialogAvatarBadge"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
                         android:layout_gravity="bottom|end"
                         android:background="@drawable/bg_badge_circle"
-                        android:padding="4dp"
                         android:contentDescription="Edit Photo"
+                        android:padding="3dp"
                         android:src="@drawable/ic_edit"
                         app:tint="@color/gold_accent" />
                 </FrameLayout>
@@ -90,16 +94,16 @@
                     android:id="@+id/tvProfileDialogChangePhotoHint"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:fontFamily="sans-serif-medium"
                     android:text="Tap photo to change"
                     android:textColor="@color/gold_accent"
-                    android:textSize="11sp" />
+                    android:textSize="10.5sp" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="5dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -110,13 +114,13 @@
                         android:fontFamily="sans-serif-bold"
                         android:text="Guest Account"
                         android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        android:textSize="13.5sp" />
 
                     <ImageView
                         android:id="@+id/ivProfileDialogVerified"
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:layout_marginStart="5dp"
                         android:contentDescription="Verified"
                         android:src="@drawable/ic_verified"
                         android:visibility="gone" />
@@ -130,22 +134,22 @@
                     android:fontFamily="sans-serif-medium"
                     android:text="250 PTS • Season 2026-H2"
                     android:textColor="@color/gold_accent"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
-            <!-- 3. Player UID Card (Only visible when logged in with Google Account) -->
+            <!-- 3. Player UID Card (Visible when logged in with Google Account) -->
             <LinearLayout
                 android:id="@+id/layoutProfileDialogUidCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:background="@drawable/bg_bottom_nav"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="10dp"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="8dp"
                 android:visibility="gone">
 
                 <LinearLayout
@@ -161,7 +165,7 @@
                         android:letterSpacing="0.05"
                         android:text="PLAYER UNIQUE ID (GOOGLE VERIFIED)"
                         android:textColor="@color/gold_accent"
-                        android:textSize="10sp" />
+                        android:textSize="9.5sp" />
 
                     <TextView
                         android:id="@+id/tvProfileDialogUid"
@@ -172,17 +176,17 @@
                         android:letterSpacing="0.08"
                         android:text="0000000000"
                         android:textColor="@color/text_primary"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
                 <ImageButton
                     android:id="@+id/btnProfileDialogCopyUid"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Copy UID"
-                    android:padding="8dp"
+                    android:padding="6dp"
                     android:src="@drawable/ic_copy"
                     app:tint="@color/gold_accent" />
             </LinearLayout>
@@ -192,18 +196,18 @@
                 android:id="@+id/layoutProfileDialogGuestUidNotice"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:background="@drawable/bg_bottom_nav"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="10dp">
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp">
 
                 <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
                     android:contentDescription="Info"
                     android:src="@drawable/ic_alert"
                     app:tint="@color/text_secondary" />
@@ -216,35 +220,35 @@
                     android:fontFamily="sans-serif"
                     android:text="Permanent Player UID is assigned after Google Account login."
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <!-- 4. Divider -->
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="14dp"
-                android:layout_marginBottom="14dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="10dp"
                 android:background="@color/surface_card_border" />
 
             <!-- 5. Profile Edit Fields -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
+                android:layout_marginBottom="8dp"
                 android:fontFamily="sans-serif-bold"
                 android:letterSpacing="0.05"
                 android:text="EDIT PROFILE DETAILS"
                 android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
-            <!-- Field 1: Player Name -->
+            <!-- Field 1: Player Name (Character Counter INSIDE input box via suffixText) -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilProfileDialogName"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:hint="Player Name"
                 android:textColorHint="@color/text_secondary"
                 app:boxCornerRadiusBottomEnd="@dimen/corner_radius_input"
@@ -253,13 +257,12 @@
                 app:boxCornerRadiusTopStart="@dimen/corner_radius_input"
                 app:boxStrokeColor="@color/gold_accent"
                 app:boxStrokeErrorColor="@color/red_accent"
-                app:counterEnabled="true"
-                app:counterMaxLength="30"
-                app:counterTextColor="@color/text_secondary"
-                app:errorEnabled="true"
-                app:errorTextColor="@color/red_accent"
+                app:counterEnabled="false"
+                app:errorEnabled="false"
                 app:startIconDrawable="@drawable/ic_person"
-                app:startIconTint="@color/text_secondary">
+                app:startIconTint="@color/text_secondary"
+                app:suffixText="0/30"
+                app:suffixTextColor="@color/text_secondary">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etProfileDialogName"
@@ -268,9 +271,10 @@
                     android:fontFamily="sans-serif-medium"
                     android:imeOptions="actionNext"
                     android:inputType="textPersonName|textCapWords"
+                    android:maxLength="30"
                     android:maxLines="1"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="13.5sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <!-- Field 2: Country Dropdown -->
@@ -279,7 +283,7 @@
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:hint="Select Country"
                 android:textColorHint="@color/text_secondary"
                 app:boxCornerRadiusBottomEnd="@dimen/corner_radius_input"
@@ -288,8 +292,7 @@
                 app:boxCornerRadiusTopStart="@dimen/corner_radius_input"
                 app:boxStrokeColor="@color/gold_accent"
                 app:boxStrokeErrorColor="@color/red_accent"
-                app:errorEnabled="true"
-                app:errorTextColor="@color/red_accent"
+                app:errorEnabled="false"
                 app:startIconDrawable="@drawable/ic_flag"
                 app:startIconTint="@color/text_secondary">
 
@@ -303,7 +306,7 @@
                     android:inputType="text"
                     android:maxLines="1"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="13.5sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <!-- Field 3: Chess Level Dropdown -->
@@ -312,7 +315,7 @@
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="6dp"
                 android:hint="Select Chess Level"
                 android:textColorHint="@color/text_secondary"
                 app:boxCornerRadiusBottomEnd="@dimen/corner_radius_input"
@@ -321,8 +324,7 @@
                 app:boxCornerRadiusTopStart="@dimen/corner_radius_input"
                 app:boxStrokeColor="@color/gold_accent"
                 app:boxStrokeErrorColor="@color/red_accent"
-                app:errorEnabled="true"
-                app:errorTextColor="@color/red_accent"
+                app:errorEnabled="false"
                 app:startIconDrawable="@drawable/ic_trophy"
                 app:startIconTint="@color/text_secondary">
 
@@ -334,33 +336,33 @@
                     android:inputType="none"
                     android:maxLines="1"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="13.5sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="10dp"
                 android:fontFamily="sans-serif"
                 android:text="Profile data is informational only and does not affect gameplay or rating."
                 android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <!-- Error Banner -->
             <LinearLayout
                 android:id="@+id/layoutProfileDialogError"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_banner_check"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="10dp"
+                android:padding="8dp"
                 android:visibility="gone">
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:contentDescription="Error"
                     android:src="@drawable/ic_alert"
                     app:tint="@color/red_accent" />
@@ -373,7 +375,7 @@
                     android:layout_weight="1"
                     android:fontFamily="sans-serif"
                     android:textColor="@color/red_accent"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
             <!-- 6. Save & Cancel Action Buttons -->
@@ -385,8 +387,8 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnProfileDialogCancel"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/surface_elevated"
                     android:fontFamily="sans-serif-bold"
@@ -401,11 +403,11 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnProfileDialogSave"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/gold_accent"
-                    android:fontFamily="sans-serif-black"
+                    android:fontFamily="sans-serif-bold"
                     android:text="Save Profile"
                     android:textAllCaps="false"
                     android:textColor="@color/bg_dark"
@@ -417,54 +419,54 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="16dp"
-                android:layout_marginBottom="16dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="10dp"
                 android:background="@color/surface_card_border" />
 
             <!-- Google Sign In (Visible for Guest) -->
             <LinearLayout
                 android:id="@+id/layoutProfileDialogGoogleLink"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="42dp"
                 android:background="@drawable/bg_button_google"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp">
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp">
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:contentDescription="Google"
                     android:src="@drawable/ic_google" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="8dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-bold"
                     android:maxLines="1"
                     android:singleLine="true"
                     android:text="Sign In with Google"
                     android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
             </LinearLayout>
 
             <!-- Logout Button (Visible when logged in with Google) -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnProfileDialogLogout"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="42dp"
                 android:backgroundTint="@color/surface_elevated"
                 android:maxLines="1"
                 android:singleLine="true"
                 android:text="Log Out"
                 android:textAllCaps="false"
                 android:textColor="@color/red_accent"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
                 android:visibility="gone"
                 app:cornerRadius="@dimen/corner_radius_button"

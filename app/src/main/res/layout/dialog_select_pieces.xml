@@ -1,21 +1,11 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_card_rounded"
-        android:fillViewport="true"
-        android:overScrollMode="ifContentScrolls"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="20dp">
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_card_rounded"
+    android:orientation="vertical"
+    android:padding="16dp">
 
     <!-- Header Row -->
     <LinearLayout
@@ -53,33 +43,33 @@
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
-    <!-- 1 Horizontal Row with 5 Piece Options -->
-    <HorizontalScrollView
+    <!-- 4 Rows x 3 Columns Pieces Previews Grid (Zero Scrolling) -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:fillViewport="true"
-        android:scrollbars="none">
+        android:layout_marginTop="14dp"
+        android:orientation="vertical">
 
+        <!-- Row 1: Themes 0, 1, 2 (Neo, Alpha, Staunton) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <!-- Option 0: Neo -->
+            <!-- Theme 0: Neo -->
             <LinearLayout
                 android:id="@+id/cardPieceTheme0"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
+                android:layout_margin="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_nav_pill"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="6dp">
 
                 <FrameLayout
                     android:layout_width="wrap_content"
@@ -95,15 +85,15 @@
                             android:id="@+id/ivPiece0White"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:contentDescription="White piece"
+                            android:contentDescription="White Knight"
                             android:src="@drawable/neo_wn" />
 
                         <ImageView
                             android:id="@+id/ivPiece0Black"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:layout_marginStart="3dp"
-                            android:contentDescription="Black piece"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
                             android:src="@drawable/neo_bq" />
                     </LinearLayout>
 
@@ -121,29 +111,29 @@
                     android:id="@+id/tvPieceName0"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="1"
+                    android:singleLine="true"
                     android:text="Neo"
                     android:textColor="@color/gold_accent"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Option 1: Classic -->
+            <!-- Theme 1: Alpha -->
             <LinearLayout
                 android:id="@+id/cardPieceTheme1"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
+                android:layout_margin="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card_rounded"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="6dp">
 
                 <FrameLayout
                     android:layout_width="wrap_content"
@@ -159,16 +149,16 @@
                             android:id="@+id/ivPiece1White"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:contentDescription="White piece"
-                            android:src="@drawable/piece_knight_white" />
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/ola2_wn" />
 
                         <ImageView
                             android:id="@+id/ivPiece1Black"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:layout_marginStart="3dp"
-                            android:contentDescription="Black piece"
-                            android:src="@drawable/piece_queen_black" />
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/ola2_bq" />
                     </LinearLayout>
 
                     <ImageView
@@ -186,28 +176,29 @@
                     android:id="@+id/tvPieceName1"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Classic"
+                    android:singleLine="true"
+                    android:text="Alpha"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Option 2: Alpha -->
+            <!-- Theme 2: Staunton -->
             <LinearLayout
                 android:id="@+id/cardPieceTheme2"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
+                android:layout_margin="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card_rounded"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="6dp">
 
                 <FrameLayout
                     android:layout_width="wrap_content"
@@ -223,16 +214,16 @@
                             android:id="@+id/ivPiece2White"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:contentDescription="White piece"
-                            android:src="@drawable/ola2_wn" />
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
 
                         <ImageView
                             android:id="@+id/ivPiece2Black"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:layout_marginStart="3dp"
-                            android:contentDescription="Black piece"
-                            android:src="@drawable/ola2_bq" />
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
                     </LinearLayout>
 
                     <ImageView
@@ -250,28 +241,38 @@
                     android:id="@+id/tvPieceName2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Alpha"
+                    android:singleLine="true"
+                    android:text="Staunton"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
+        </LinearLayout>
 
-            <!-- Option 3: Woodcraft -->
+        <!-- Row 2: Themes 3, 4, 5 (Merida, Spatial, Fantasy) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- Theme 3: Merida -->
             <LinearLayout
                 android:id="@+id/cardPieceTheme3"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
+                android:layout_margin="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card_rounded"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="6dp">
 
                 <FrameLayout
                     android:layout_width="wrap_content"
@@ -287,16 +288,16 @@
                             android:id="@+id/ivPiece3White"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:contentDescription="White piece"
-                            android:src="@drawable/wood_wn" />
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
 
                         <ImageView
                             android:id="@+id/ivPiece3Black"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:layout_marginStart="3dp"
-                            android:contentDescription="Black piece"
-                            android:src="@drawable/wood_bq" />
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
                     </LinearLayout>
 
                     <ImageView
@@ -314,27 +315,29 @@
                     android:id="@+id/tvPieceName3"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Wood"
+                    android:singleLine="true"
+                    android:text="Merida"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Option 4: Obsidian -->
+            <!-- Theme 4: Spatial -->
             <LinearLayout
                 android:id="@+id/cardPieceTheme4"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
+                android:layout_margin="3dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card_rounded"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="6dp">
 
                 <FrameLayout
                     android:layout_width="wrap_content"
@@ -350,16 +353,16 @@
                             android:id="@+id/ivPiece4White"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:contentDescription="White piece"
-                            android:src="@drawable/obsidian_wn" />
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
 
                         <ImageView
                             android:id="@+id/ivPiece4Black"
                             android:layout_width="26dp"
                             android:layout_height="26dp"
-                            android:layout_marginStart="3dp"
-                            android:contentDescription="Black piece"
-                            android:src="@drawable/obsidian_bq" />
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
                     </LinearLayout>
 
                     <ImageView
@@ -377,17 +380,489 @@
                     android:id="@+id/tvPieceName4"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Obsidian"
+                    android:singleLine="true"
+                    android:text="Spatial"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-        </LinearLayout>
-    </HorizontalScrollView>
+            <!-- Theme 5: Fantasy -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme5"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dp">
 
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece5White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece5Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece5"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName5"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Fantasy"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
-    </ScrollView>
-</FrameLayout>
+
+        <!-- Row 3: Themes 6, 7, 8 (Celtic, Chessnut, Pixel) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- Theme 6: Celtic -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme6"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece6White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece6Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece6"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName6"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Celtic"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Theme 7: Chessnut -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme7"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece7White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece7Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece7"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName7"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Chessnut"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Theme 8: Pixel -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme8"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece8White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece8Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece8"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName8"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Pixel"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Row 4: Themes 9, 10, 11 (Pirouetti, Governor, Cardinal) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- Theme 9: Pirouetti -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme9"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece9White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece9Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece9"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName9"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Pirouetti"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Theme 10: Governor -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme10"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece10White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece10Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece10"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName10"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Governor"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Theme 11: Cardinal -->
+            <LinearLayout
+                android:id="@+id/cardPieceTheme11"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_margin="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_rounded"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivPiece11White"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:contentDescription="White Knight"
+                            android:src="@drawable/neo_wn" />
+
+                        <ImageView
+                            android:id="@+id/ivPiece11Black"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="Black Queen"
+                            android:src="@drawable/neo_bq" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivCheckPiece11"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="top|end"
+                        android:contentDescription="Selected"
+                        android:src="@drawable/ic_verified"
+                        android:visibility="gone"
+                        app:tint="@color/gold_accent" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvPieceName11"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Cardinal"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>

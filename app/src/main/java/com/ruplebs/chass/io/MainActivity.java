@@ -8,6 +8,7 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -48,6 +49,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseUser;
 import android.text.Editable;
+import android.text.Html;
 import android.text.TextWatcher;
 import android.widget.ArrayAdapter;
 import java.util.List;
@@ -66,18 +68,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     public static final int SCREEN_PROFILE_SETUP = 4;
 
     private static final String PREFS_NAME = "chass_prefs";
-    private static final String KEY_SOUND = "sound_enabled";
-    private static final String KEY_HAPTIC = "haptic_enabled";
+    public static final String KEY_SOUND = "sound_enabled";
+    public static final String KEY_HAPTIC = "haptic_enabled";
     private static final String KEY_THEME = "board_theme";
     private static final String KEY_PIECES_THEME = "pieces_theme";
     private static final String KEY_ANIMATIONS = "animations_enabled";
-    private static final String KEY_ARROW = "arrow_enabled";
     public static final String KEY_HIGHLIGHT_LAST_MOVE = "highlight_last_move";
     public static final String KEY_SHOW_LEGAL_MOVE_DOTS = "show_legal_move_dots";
     public static final String KEY_SHOW_COORDINATES = "show_coordinates";
     public static final String KEY_CHECK_INDICATOR = "check_indicator";
     public static final String KEY_ALWAYS_PROMOTE_QUEEN = "always_promote_queen";
-    public static final String KEY_SHOW_ARROW_MOVE = "show_arrow_move";
     private static final String KEY_ELO = "engine_elo";
     private static final String KEY_MODE = "game_mode";
     private static final String KEY_STAT_PLAYED = "stat_played";
@@ -110,6 +110,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private ChessGame game;
     private SoundManager soundManager;
     private Vibrator vibrator;
+    private HapticManager hapticManager;
     private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -258,16 +259,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private SwitchMaterial switchShowCoordinates;
     private SwitchMaterial switchCheckIndicator;
     private SwitchMaterial switchAlwaysPromoteToQueen;
-    private SwitchMaterial switchShowArrowToMove;
     private SwitchMaterial switchSound;
     private SwitchMaterial switchVibration;
+
+    // Settings Legal Card Views
+    private View btnSettingsTerms;
+    private View btnSettingsPrivacy;
+    private View btnSettingsLicenses;
 
     private boolean highlightLastMove = true;
     private boolean showLegalMoveDots = true;
     private boolean showCoordinates = true;
     private boolean checkIndicator = true;
     private boolean alwaysPromoteToQueen = false;
-    private boolean showArrowToMove = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -287,12 +291,17 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         showCoordinates = prefs.getBoolean(KEY_SHOW_COORDINATES, true);
         checkIndicator = prefs.getBoolean(KEY_CHECK_INDICATOR, true);
         alwaysPromoteToQueen = prefs.getBoolean(KEY_ALWAYS_PROMOTE_QUEEN, false);
-        showArrowToMove = prefs.getBoolean(KEY_SHOW_ARROW_MOVE, prefs.getBoolean(KEY_ARROW, false));
+        if (prefs.contains("show_arrow_move") || prefs.contains("arrow_enabled")) {
+            prefs.edit().remove("show_arrow_move").remove("arrow_enabled").apply();
+        }
         engineElo = progressToElo(eloToProgress(prefs.getInt(KEY_ELO, 1400)));
         gameMode = prefs.getInt(KEY_MODE, MODE_PC_VS_PLAYER);
 
         soundManager = new SoundManager(this);
         soundManager.setEnabled(soundEnabled);
+
+        hapticManager = new HapticManager(this);
+        hapticManager.setEnabled(hapticEnabled);
 
         try {
             vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
@@ -304,6 +313,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         setupListeners();
 
         // Apply saved visual preferences to ChessBoardView
+        chessBoardView.setHapticManager(hapticManager);
         chessBoardView.setThemeIndex(themeIdx);
         chessBoardView.setPieceThemeIndex(pieceIdx);
         chessBoardView.setAnimationsEnabled(animsEnabled);
@@ -312,7 +322,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         chessBoardView.setShowCoordinates(showCoordinates);
         chessBoardView.setShowCheckIndicator(checkIndicator);
         chessBoardView.setAlwaysPromoteToQueen(alwaysPromoteToQueen);
-        chessBoardView.setShowArrowToMove(showArrowToMove);
 
         // Sync settings UI switches and theme selector
         syncSettingsUi(themeIdx, pieceIdx, animsEnabled, soundEnabled, hapticEnabled);
@@ -457,10 +466,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         switchShowCoordinates = findViewById(R.id.switchShowCoordinates);
         switchCheckIndicator = findViewById(R.id.switchCheckIndicator);
         switchAlwaysPromoteToQueen = findViewById(R.id.switchAlwaysPromoteToQueen);
-        switchShowArrowToMove = findViewById(R.id.switchShowArrowToMove);
         switchAnimations = findViewById(R.id.switchAnimations);
         switchSound = findViewById(R.id.switchSound);
         switchVibration = findViewById(R.id.switchVibration);
+
+        btnSettingsTerms = findViewById(R.id.btnSettingsTerms);
+        btnSettingsPrivacy = findViewById(R.id.btnSettingsPrivacy);
+        btnSettingsLicenses = findViewById(R.id.btnSettingsLicenses);
 
         updateSoundButtonIcon();
     }
@@ -493,10 +505,42 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         updateHomeAiSubtitle();
         cardModeAi.setOnClickListener(v -> showAiSetupDialog());
         cardModePassAndPlay.setOnClickListener(v -> {
+            SavedGameManager.clearSavedGame(this);
             startNewGame(MODE_TWO_PLAYER, ChessGame.Side.WHITE, engineElo, true);
             showScreen(SCREEN_GAME);
         });
-        btnHomeResumeMatch.setOnClickListener(v -> showScreen(SCREEN_GAME));
+        btnHomeResumeMatch.setOnClickListener(v -> {
+            SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
+            if (savedState != null && savedState.game != null) {
+                this.game = savedState.game;
+                this.gameMode = savedState.gameMode;
+                this.humanSide = savedState.humanSide;
+                this.engineElo = savedState.engineElo;
+                this.isMatchOutcomeRecorded = false;
+                this.isScoreSyncedForMatch = false;
+
+                chessBoardView.setGame(this.game);
+                chessBoardView.setFlipped(savedState.isFlipped);
+                chessBoardView.setInputEnabled(true);
+
+                // Consume snapshot upon resume as per requirements
+                SavedGameManager.clearSavedGame(this);
+
+                updateUi();
+                showScreen(SCREEN_GAME);
+
+                if (gameMode == MODE_PC_VS_PLAYER && game.sideToMove() != humanSide && !game.isGameOver()) {
+                    triggerAiMove();
+                } else {
+                    String turnStr = (game.sideToMove() == ChessGame.Side.WHITE) ? "White" : "Black";
+                    showBanner(R.drawable.ic_circle_status, R.color.green_accent,
+                            "Match Resumed — " + turnStr + " to move", R.drawable.bg_banner_normal);
+                }
+            } else {
+                Toast.makeText(this, "No saved match found to resume.", Toast.LENGTH_SHORT).show();
+                homeActiveMatchPanel.setVisibility(View.GONE);
+            }
+        });
 
         // Game Screen Controls
         btnNewGame.setOnClickListener(v -> showNewGameDialog());
@@ -510,6 +554,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnSelectBoardTheme.setOnClickListener(v -> showBoardSelectionDialog());
         btnSelectPieceTheme.setOnClickListener(v -> showPieceSelectionDialog());
 
+        sliderSettingsElo.setMax(ELO_STEPS_COUNT);
         sliderSettingsElo.setProgress(eloToProgress(engineElo));
         tvSettingsEloLabel.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
         sliderSettingsElo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -558,13 +603,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             savePrefBoolean(KEY_ALWAYS_PROMOTE_QUEEN, isChecked);
         });
 
-        switchShowArrowToMove.setOnCheckedChangeListener((btn, isChecked) -> {
-            showArrowToMove = isChecked;
-            chessBoardView.setShowArrowToMove(isChecked);
-            savePrefBoolean(KEY_SHOW_ARROW_MOVE, isChecked);
-            updateMoveHintArrow();
-        });
-
         switchAnimations.setOnCheckedChangeListener((btn, isChecked) -> {
             chessBoardView.setAnimationsEnabled(isChecked);
             savePrefBoolean(KEY_ANIMATIONS, isChecked);
@@ -578,8 +616,25 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         switchVibration.setOnCheckedChangeListener((btn, isChecked) -> {
             hapticEnabled = isChecked;
+            if (hapticManager != null) {
+                hapticManager.setEnabled(isChecked);
+                if (isChecked) {
+                    hapticManager.playTick();
+                }
+            }
             savePrefBoolean(KEY_HAPTIC, isChecked);
         });
+
+        // Settings Legal Documents Listeners
+        if (btnSettingsTerms != null) {
+            btnSettingsTerms.setOnClickListener(v -> showTermsAndConditionsDialog());
+        }
+        if (btnSettingsPrivacy != null) {
+            btnSettingsPrivacy.setOnClickListener(v -> showPrivacyPolicyDialog());
+        }
+        if (btnSettingsLicenses != null) {
+            btnSettingsLicenses.setOnClickListener(v -> showOpenSourceLicensesDialog());
+        }
 
         // Profile Setup Screen Listeners
         ArrayAdapter<String> countryAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, CountryData.COUNTRIES);
@@ -661,12 +716,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             startCrownAnimation();
 
             // Update Home Active Game Status
-            boolean hasActiveGame = !game.getHistory().isEmpty() && !game.isGameOver();
-            homeActiveMatchPanel.setVisibility(hasActiveGame ? View.VISIBLE : View.GONE);
-            if (hasActiveGame) {
-                int moves = (game.getHistory().size() + 1) / 2;
-                String turn = (game.sideToMove() == ChessGame.Side.WHITE) ? "White" : "Black";
-                tvHomeActiveDetail.setText("Move " + moves + " • " + turn + " to move");
+            boolean hasSavedGame = SavedGameManager.hasSavedGame(this);
+            homeActiveMatchPanel.setVisibility(hasSavedGame ? View.VISIBLE : View.GONE);
+            if (hasSavedGame) {
+                SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
+                if (savedState != null) {
+                    String modeText = (savedState.gameMode == MODE_PC_VS_PLAYER)
+                            ? "vs Computer (" + savedState.engineElo + " Elo)"
+                            : "2-Player Match";
+                    tvHomeActiveDetail.setText("Move " + savedState.moveNumber + " • " + savedState.turnText + " to move • " + modeText);
+                }
             }
             updateHomeAiSubtitle();
             refreshStatsUi();
@@ -747,7 +806,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (switchShowCoordinates != null) switchShowCoordinates.setChecked(showCoordinates);
         if (switchCheckIndicator != null) switchCheckIndicator.setChecked(checkIndicator);
         if (switchAlwaysPromoteToQueen != null) switchAlwaysPromoteToQueen.setChecked(alwaysPromoteToQueen);
-        if (switchShowArrowToMove != null) switchShowArrowToMove.setChecked(showArrowToMove);
         if (switchAnimations != null) switchAnimations.setChecked(anims);
         if (switchSound != null) switchSound.setChecked(sound);
         if (switchVibration != null) switchVibration.setChecked(haptic);
@@ -764,9 +822,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             DisplayMetrics dm = getResources().getDisplayMetrics();
             int screenWidth = dm.widthPixels;
-            // 92% of screen width on phones, capped at 400dp on tablets
-            int targetWidth = (int) (screenWidth * 0.92f);
-            int maxWidth = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 400, dm);
+            // 90% of screen width on phones, capped at 385dp on tablets for a compact, clean look
+            int targetWidth = (int) (screenWidth * 0.90f);
+            int maxWidth = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 385, dm);
             int finalWidth = Math.min(targetWidth, maxWidth);
 
             window.setLayout(finalWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -781,6 +839,145 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         dialog.show();
     }
 
+    private void setupLegalDialogWindow(Dialog dialog) {
+        if (dialog == null) return;
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            int screenWidth = dm.widthPixels;
+            int screenHeight = dm.heightPixels;
+            int targetWidth = (int) (screenWidth * 0.92f);
+            int maxWidth = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 440, dm);
+            int finalWidth = Math.min(targetWidth, maxWidth);
+
+            int targetHeight = (int) (screenHeight * 0.82f);
+            int maxHeight = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 660, dm);
+            int finalHeight = Math.min(targetHeight, maxHeight);
+
+            window.setLayout(finalWidth, finalHeight);
+            window.setGravity(Gravity.CENTER);
+        }
+    }
+
+    private void showLegalDialog(String title, String subtitle, String htmlContent) {
+        if (isFinishing() || isDestroyed()) return;
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_legal_doc);
+
+        TextView tvTitle = dialog.findViewById(R.id.tvLegalTitle);
+        TextView tvSubtitle = dialog.findViewById(R.id.tvLegalSubtitle);
+        TextView tvContent = dialog.findViewById(R.id.tvLegalContent);
+        TextView btnCloseTop = dialog.findViewById(R.id.btnCloseLegalTop);
+        MaterialButton btnCloseBottom = dialog.findViewById(R.id.btnLegalCloseBottom);
+
+        if (tvTitle != null) tvTitle.setText(title);
+        if (tvSubtitle != null) tvSubtitle.setText(subtitle);
+        if (tvContent != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                tvContent.setText(Html.fromHtml(htmlContent, Html.FROM_HTML_MODE_LEGACY));
+            } else {
+                tvContent.setText(Html.fromHtml(htmlContent));
+            }
+        }
+
+        if (btnCloseTop != null) {
+            btnCloseTop.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (btnCloseBottom != null) {
+            btnCloseBottom.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        setupLegalDialogWindow(dialog);
+        dialog.setOnShowListener(d -> setupLegalDialogWindow(dialog));
+        dialog.show();
+    }
+
+    private void showTermsAndConditionsDialog() {
+        String termsHtml = "<b>TERMS &amp; CONDITIONS</b><br/>" +
+                "<font color=\"#97958D\">Last Updated: October 2026 • Version 2.1.0</font><br/><br/>" +
+                "<b><font color=\"#D97757\">1. Acceptance of Terms</font></b><br/>" +
+                "By installing, accessing, or playing Off Chass, you agree to be bound by these Terms &amp; Conditions. If you do not agree to these terms, please do not use the application.<br/><br/>" +
+                "<b><font color=\"#D97757\">2. License &amp; Use of the App</font></b><br/>" +
+                "Ruplebs grants you a personal, non-exclusive, non-transferable, revocable license to use Off Chass for personal, non-commercial entertainment and skill improvement. All rights not expressly granted are reserved.<br/><br/>" +
+                "<b><font color=\"#D97757\">3. Fair Play &amp; Community Standards</font></b><br/>" +
+                "Off Chass values integrity and fair competition on the Global Leaderboard:<br/><br/>" +
+                "• <b>No Cheating:</b> You agree not to use automated chess bots, external engine assistance, or algorithmic move analyzers during rated leaderboard play.<br/><br/>" +
+                "• <b>Sportsmanship:</b> Profile names and avatars must not contain offensive, abusive, defamatory, or unlawful language or iconography.<br/><br/>" +
+                "• Accounts found violating fair play guidelines may be reset or restricted from ranked competition.<br/><br/>" +
+                "<b><font color=\"#D97757\">4. Offline First &amp; Connectivity</font></b><br/>" +
+                "Off Chass is designed as an offline-first cleanroom chess application. Single-player matches against the computer and local Pass &amp; Play do not require any network connection. Internet connectivity is only required to synchronize leaderboard standings and cloud profile ratings.<br/><br/>" +
+                "<b><font color=\"#D97757\">5. Intellectual Property</font></b><br/>" +
+                "• The rules of standard Chess are in the public domain.<br/><br/>" +
+                "• Original code, user interface, brand assets, and custom artwork of Off Chass are protected by copyright and intellectual property laws.<br/><br/>" +
+                "• Third-party piece themes, typography, and libraries are used under their respective open-source licenses as detailed in the Legal section.<br/><br/>" +
+                "<b><font color=\"#D97757\">6. Disclaimer of Warranties</font></b><br/>" +
+                "Off Chass is provided on an &quot;AS IS&quot; and &quot;AS AVAILABLE&quot; basis without warranties of any kind, whether express or implied. While we strive for zero bugs and optimal performance, we do not guarantee uninterrupted or error-free gameplay.<br/><br/>" +
+                "<b><font color=\"#D97757\">7. Limitation of Liability</font></b><br/>" +
+                "In no event shall the developers of Off Chass be liable for any indirect, incidental, or consequential damages arising from the use or inability to use the application.<br/><br/>" +
+                "<b><font color=\"#D97757\">8. Updates &amp; Modifications</font></b><br/>" +
+                "We may periodically update these Terms to reflect new features, performance improvements, or legal requirements. Continued use of the application constitutes acceptance of updated terms.";
+
+        showLegalDialog("TERMS & CONDITIONS", "Last Updated: October 2026 • Version 2.1.0", termsHtml);
+    }
+
+    private void showPrivacyPolicyDialog() {
+        String privacyHtml = "<b>PRIVACY POLICY</b><br/>" +
+                "<font color=\"#97958D\">Effective Date: October 2026 • Version 2.1.0</font><br/><br/>" +
+                "<b><font color=\"#D97757\">1. Our Core Privacy Principle</font></b><br/>" +
+                "Off Chass is built with a strict privacy-by-design, zero-telemetry philosophy. We do not sell your data, we do not track your online activities, and we do not include third-party advertising or invasive tracking SDKs.<br/><br/>" +
+                "<b><font color=\"#D97757\">2. Information We Process</font></b><br/>" +
+                "• <b>Guest Mode (Default):</b> When you play as a Guest, a random anonymous numeric UID is generated locally on your device. Match statistics and settings are saved solely on your device storage.<br/><br/>" +
+                "• <b>Optional Google Sign-In:</b> If you choose to link a Google Account to preserve your Global Leaderboard ranking, Google Authentication provides your public display name, email, and avatar ID.<br/><br/>" +
+                "• <b>Strict Email Privacy:</b> Your email address is used solely for secure Firebase Authentication identity verification and is never displayed publicly on leaderboards or shared with any third party.<br/><br/>" +
+                "• <b>Gameplay &amp; Preferences:</b> Board themes, piece themes, sound/haptic toggles, and saved matches are stored locally on your device using Android SharedPreferences and local storage.<br/><br/>" +
+                "<b><font color=\"#D97757\">3. App Permissions</font></b><br/>" +
+                "Off Chass requests only the absolute minimum permissions required for operation:<br/><br/>" +
+                "• <b>android.permission.VIBRATE:</b> Used exclusively to provide tactile haptic feedback during piece moves, captures, checks, and settings interactions.<br/><br/>" +
+                "• <b>android.permission.INTERNET:</b> Used exclusively to sync Global Top 100 leaderboard rankings via Google Firebase Firestore.<br/><br/>" +
+                "• <b>android.permission.ACCESS_NETWORK_STATE:</b> Used to check connectivity status before attempting to reach cloud leaderboard services.<br/><br/>" +
+                "No camera, microphone, contacts, storage permissions, or location tracking are requested.<br/><br/>" +
+                "<b><font color=\"#D97757\">4. Data Storage &amp; Cloud Security</font></b><br/>" +
+                "Cloud leaderboard data is hosted on Google Cloud Firebase Firestore with strict database rules ensuring players can only update their own profile and authenticated game ratings.<br/><br/>" +
+                "<b><font color=\"#D97757\">5. Your Data Rights &amp; Control</font></b><br/>" +
+                "You have full control over your data:<br/><br/>" +
+                "• You can customize your player display name, country flag, and avatar at any time in Profile Settings.<br/><br/>" +
+                "• You can reset local statistics or play 100% offline at any time without linking an account.<br/><br/>" +
+                "• You can sign out or switch accounts at your convenience.<br/><br/>" +
+                "<b><font color=\"#D97757\">6. Children&#39;s Privacy</font></b><br/>" +
+                "Off Chass is safe for all age groups. We do not knowingly collect personal information from children under 13, and the game does not feature chat, unmoderated messaging, or behavioral targeting.<br/><br/>" +
+                "<b><font color=\"#D97757\">7. Policy Updates</font></b><br/>" +
+                "Any updates to our Privacy Policy will be reflected in-app with a revised effective date.";
+
+        showLegalDialog("PRIVACY POLICY", "Effective Date: October 2026 • Version 2.1.0", privacyHtml);
+    }
+
+    private void showOpenSourceLicensesDialog() {
+        String licensesHtml = "<b>OPEN SOURCE LICENSES &amp; ATTRIBUTIONS</b><br/>" +
+                "<font color=\"#97958D\">Off Chass Version 2.1.0 • October 2026</font><br/><br/>" +
+                "<b><font color=\"#D97757\">1. AndroidSVG</font></b><br/>" +
+                "Copyright 2013-2018 Paul LeBeau, caverock.com<br/>" +
+                "Licensed under the Apache License, Version 2.0 (the &quot;License&quot;); you may not use this file except in compliance with the License.<br/>" +
+                "You may obtain a copy of the License at:<br/>" +
+                "http://www.apache.org/licenses/LICENSE-2.0<br/><br/>" +
+                "<b><font color=\"#D97757\">2. AndroidX &amp; Material Components</font></b><br/>" +
+                "Copyright (C) 2018-2026 The Android Open Source Project<br/>" +
+                "Licensed under the Apache License, Version 2.0.<br/><br/>" +
+                "<b><font color=\"#D97757\">3. Google Play Services &amp; Firebase SDKs</font></b><br/>" +
+                "Copyright 2026 Google LLC<br/>" +
+                "Used in accordance with Google Play Services Terms of Service and Apache License 2.0.<br/><br/>" +
+                "<b><font color=\"#D97757\">4. Chess Piece Vector Themes</font></b><br/>" +
+                "• <b>Classic Theme:</b> Standard chess piece vector representations in the public domain.<br/>" +
+                "• <b>Wood &amp; Obsidian Themes:</b> Custom crafted vector artwork based on open-source vector sets licensed under CC BY-SA 3.0.<br/><br/>" +
+                "<b><font color=\"#D97757\">5. Game Mechanics &amp; AI Engine</font></b><br/>" +
+                "Standard chess rules governed by the International Chess Federation (FIDE) are in the public domain. Minimax game tree search with Alpha-Beta Pruning, evaluation tables, and piece-square tables are cleanroom implementations developed for Off Chass.<br/><br/>" +
+                "<b><font color=\"#D97757\">6. Copyright &amp; Trademark Notice</font></b><br/>" +
+                "© 2026 Ruplebs. All rights reserved. Off Chass and its associated logo, visual identity, and cleanroom engine are proprietary intellectual property of Ruplebs.";
+
+        showLegalDialog("OPEN SOURCE & LEGAL", "Version 2.1.0 • October 2026", licensesHtml);
+    }
+
     private void showBoardSelectionDialog() {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -793,25 +990,29 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         int[] cardIds = {
                 R.id.cardBoardTheme0, R.id.cardBoardTheme1, R.id.cardBoardTheme2, R.id.cardBoardTheme3,
-                R.id.cardBoardTheme4, R.id.cardBoardTheme5, R.id.cardBoardTheme6, R.id.cardBoardTheme7
+                R.id.cardBoardTheme4, R.id.cardBoardTheme5, R.id.cardBoardTheme6, R.id.cardBoardTheme7,
+                R.id.cardBoardTheme8, R.id.cardBoardTheme9, R.id.cardBoardTheme10, R.id.cardBoardTheme11
         };
         int[] miniIds = {
                 R.id.miniBoard0, R.id.miniBoard1, R.id.miniBoard2, R.id.miniBoard3,
-                R.id.miniBoard4, R.id.miniBoard5, R.id.miniBoard6, R.id.miniBoard7
+                R.id.miniBoard4, R.id.miniBoard5, R.id.miniBoard6, R.id.miniBoard7,
+                R.id.miniBoard8, R.id.miniBoard9, R.id.miniBoard10, R.id.miniBoard11
         };
         int[] checkIds = {
                 R.id.ivCheckBoard0, R.id.ivCheckBoard1, R.id.ivCheckBoard2, R.id.ivCheckBoard3,
-                R.id.ivCheckBoard4, R.id.ivCheckBoard5, R.id.ivCheckBoard6, R.id.ivCheckBoard7
+                R.id.ivCheckBoard4, R.id.ivCheckBoard5, R.id.ivCheckBoard6, R.id.ivCheckBoard7,
+                R.id.ivCheckBoard8, R.id.ivCheckBoard9, R.id.ivCheckBoard10, R.id.ivCheckBoard11
         };
         int[] nameIds = {
                 R.id.tvBoardName0, R.id.tvBoardName1, R.id.tvBoardName2, R.id.tvBoardName3,
-                R.id.tvBoardName4, R.id.tvBoardName5, R.id.tvBoardName6, R.id.tvBoardName7
+                R.id.tvBoardName4, R.id.tvBoardName5, R.id.tvBoardName6, R.id.tvBoardName7,
+                R.id.tvBoardName8, R.id.tvBoardName9, R.id.tvBoardName10, R.id.tvBoardName11
         };
 
         int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
         int inactiveColor = ContextCompat.getColor(this, R.color.text_secondary);
 
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 12; i++) {
             final int index = i;
             MiniBoardPatternView mini = dialog.findViewById(miniIds[i]);
             if (mini != null) {
@@ -853,13 +1054,34 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
 
         int[] cardIds = {
-                R.id.cardPieceTheme0, R.id.cardPieceTheme1, R.id.cardPieceTheme2, R.id.cardPieceTheme3, R.id.cardPieceTheme4
+                R.id.cardPieceTheme0, R.id.cardPieceTheme1, R.id.cardPieceTheme2,
+                R.id.cardPieceTheme3, R.id.cardPieceTheme4, R.id.cardPieceTheme5,
+                R.id.cardPieceTheme6, R.id.cardPieceTheme7, R.id.cardPieceTheme8,
+                R.id.cardPieceTheme9, R.id.cardPieceTheme10, R.id.cardPieceTheme11
         };
         int[] checkIds = {
-                R.id.ivCheckPiece0, R.id.ivCheckPiece1, R.id.ivCheckPiece2, R.id.ivCheckPiece3, R.id.ivCheckPiece4
+                R.id.ivCheckPiece0, R.id.ivCheckPiece1, R.id.ivCheckPiece2,
+                R.id.ivCheckPiece3, R.id.ivCheckPiece4, R.id.ivCheckPiece5,
+                R.id.ivCheckPiece6, R.id.ivCheckPiece7, R.id.ivCheckPiece8,
+                R.id.ivCheckPiece9, R.id.ivCheckPiece10, R.id.ivCheckPiece11
         };
         int[] nameIds = {
-                R.id.tvPieceName0, R.id.tvPieceName1, R.id.tvPieceName2, R.id.tvPieceName3, R.id.tvPieceName4
+                R.id.tvPieceName0, R.id.tvPieceName1, R.id.tvPieceName2,
+                R.id.tvPieceName3, R.id.tvPieceName4, R.id.tvPieceName5,
+                R.id.tvPieceName6, R.id.tvPieceName7, R.id.tvPieceName8,
+                R.id.tvPieceName9, R.id.tvPieceName10, R.id.tvPieceName11
+        };
+        int[] whiteIds = {
+                R.id.ivPiece0White, R.id.ivPiece1White, R.id.ivPiece2White,
+                R.id.ivPiece3White, R.id.ivPiece4White, R.id.ivPiece5White,
+                R.id.ivPiece6White, R.id.ivPiece7White, R.id.ivPiece8White,
+                R.id.ivPiece9White, R.id.ivPiece10White, R.id.ivPiece11White
+        };
+        int[] blackIds = {
+                R.id.ivPiece0Black, R.id.ivPiece1Black, R.id.ivPiece2Black,
+                R.id.ivPiece3Black, R.id.ivPiece4Black, R.id.ivPiece5Black,
+                R.id.ivPiece6Black, R.id.ivPiece7Black, R.id.ivPiece8Black,
+                R.id.ivPiece9Black, R.id.ivPiece10Black, R.id.ivPiece11Black
         };
 
         int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
@@ -867,6 +1089,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         for (int i = 0; i < PieceThemeManager.THEME_COUNT; i++) {
             final int index = i;
+
+            ImageView ivWhite = dialog.findViewById(whiteIds[i]);
+            if (ivWhite != null) {
+                Drawable dWhite = PieceThemeManager.getDrawable(this, 'N', i);
+                if (dWhite != null) ivWhite.setImageDrawable(dWhite);
+            }
+
+            ImageView ivBlack = dialog.findViewById(blackIds[i]);
+            if (ivBlack != null) {
+                Drawable dBlack = PieceThemeManager.getDrawable(this, 'q', i);
+                if (dBlack != null) ivBlack.setImageDrawable(dBlack);
+            }
+
             ImageView ivCheck = dialog.findViewById(checkIds[i]);
             if (ivCheck != null) {
                 ivCheck.setVisibility(i == currentPieceThemeIndex ? View.VISIBLE : View.GONE);
@@ -1045,35 +1280,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
 
         chessBoardView.invalidate();
-        updateMoveHintArrow();
-    }
-
-    private void updateMoveHintArrow() {
-        if (!showArrowToMove || game == null || game.isGameOver()) {
-            chessBoardView.clearHintMove();
-            return;
-        }
-
-        aiExecutor.execute(() -> {
-            try {
-                String bestUci = ChessEngine.computeBestMove(game, 1000);
-                if (bestUci != null && bestUci.length() >= 4) {
-                    int from = ChessGame.parse(bestUci.substring(0, 2));
-                    int to = ChessGame.parse(bestUci.substring(2, 4));
-                    mainHandler.post(() -> {
-                        if (showArrowToMove && game != null && !game.isGameOver()) {
-                            chessBoardView.setHintMove(from, to);
-                        } else {
-                            chessBoardView.clearHintMove();
-                        }
-                    });
-                } else {
-                    mainHandler.post(() -> chessBoardView.clearHintMove());
-                }
-            } catch (Exception e) {
-                mainHandler.post(() -> chessBoardView.clearHintMove());
-            }
-        });
     }
 
     private void showBanner(int iconRes, int tintRes, String text, int backgroundRes) {
@@ -1106,27 +1312,21 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                         isWin ? R.color.gold_accent : R.color.red_accent,
                         explanation, isWin ? R.drawable.bg_banner_victory : R.drawable.bg_banner_check);
             }
-            vibrate(220);
         } else if (event == ChessGame.MoveEvent.CHECK || game.isCheck()) {
             showBanner(R.drawable.ic_alert, R.color.red_accent,
                     "Check: " + explanation, R.drawable.bg_banner_check);
-            vibrate(100);
         } else {
             showBanner(R.drawable.ic_chess, R.color.gold_accent,
                     explanation, R.drawable.bg_banner_normal);
         }
     }
 
+    /**
+     * कस्टम मिलीसेकंड अवधि के लिए सुरक्षित वाइब्रेशन (HapticManager के माध्यम से निष्पादित)।
+     */
     private void vibrate(long ms) {
-        if (!hapticEnabled) return;
-        if (vibrator != null && vibrator.hasVibrator()) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
-                } else {
-                    vibrator.vibrate(ms);
-                }
-            } catch (Exception ignored) {}
+        if (hapticManager != null) {
+            hapticManager.vibrateCustom(ms);
         }
     }
 
@@ -1156,14 +1356,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int count = pieces.size();
         for (int i = 0; i < count; i++) {
             char piece = pieces.get(i);
-            int resId = getPieceDrawableResForCurrentTheme(piece);
-            if (resId == 0) continue;
+            Drawable d = PieceThemeManager.getDrawable(this, piece, currentPieceThemeIndex);
+            if (d == null) continue;
 
             ImageView iv = new ImageView(this);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(iconSize, iconSize);
             lp.setMarginEnd(iconMargin);
             iv.setLayoutParams(lp);
-            iv.setImageResource(resId);
+            iv.setImageDrawable(d);
             iv.setContentDescription("Captured piece");
 
             if (i < 8) {
@@ -1188,10 +1388,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     @Override
     public void onMoveCompleted(ChessGame.MoveEvent event) {
         soundManager.play(event);
-        if (event == ChessGame.MoveEvent.CHECK || event == ChessGame.MoveEvent.CHECKMATE) {
-            vibrate(120);
-        } else if (event == ChessGame.MoveEvent.CAPTURE) {
-            vibrate(40);
+        if (hapticManager != null) {
+            hapticManager.play(event);
         }
 
         updateUi();
@@ -1230,7 +1428,15 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             String bestUci = ChessEngine.computeBestMove(game, engineElo);
             long elapsed = System.currentTimeMillis() - startTime;
 
-            long targetDelay = 700;
+            // एआई सोचने का समय: हर बढ़ते हुए Elo स्तर पर तीक्ष्ण, स्वाभाविक और तेज़ प्रतिक्रिया
+            long targetDelay;
+            if (engineElo <= 500) {
+                targetDelay = 380; // शुरुआती स्तर पर स्वाभाविक ठहराव
+            } else if (engineElo <= 1300) {
+                targetDelay = 300; // क्लब एवं मध्यम स्तर पर त्वरित प्रतिक्रिया
+            } else {
+                targetDelay = 220; // उच्च स्तर पर तेज़, तीक्ष्ण और आक्रामक खेल
+            }
             if (elapsed < targetDelay) {
                 try {
                     Thread.sleep(targetDelay - elapsed);
@@ -1247,10 +1453,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                         ChessGame.MoveEvent event = game.tryUciMove(bestUci);
                         if (event != null) {
                             soundManager.play(event);
-                            if (event == ChessGame.MoveEvent.CHECK || event == ChessGame.MoveEvent.CHECKMATE) {
-                                vibrate(120);
-                            } else if (event == ChessGame.MoveEvent.CAPTURE) {
-                                vibrate(40);
+                            if (hapticManager != null) {
+                                hapticManager.play(event);
                             }
                         }
                         updateUi();
@@ -1298,6 +1502,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             return;
         }
         isMatchOutcomeRecorded = true;
+        SavedGameManager.clearSavedGame(this);
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         int played = prefs.getInt(KEY_STAT_PLAYED, 0) + 1;
@@ -1390,6 +1595,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (humanSide == ChessGame.Side.WHITE) rbSideWhite.setChecked(true);
         else rbSideBlack.setChecked(true);
 
+        sliderDialogElo.setMax(ELO_STEPS_COUNT);
         sliderDialogElo.setProgress(eloToProgress(engineElo));
         tvDialogEloValue.setText(engineElo + " Elo — " + ChessEngine.getSkillTierName(engineElo));
 
@@ -1415,6 +1621,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             ChessGame.Side side = rbSideWhite.isChecked() ? ChessGame.Side.WHITE : ChessGame.Side.BLACK;
             int chosenElo = progressToElo(sliderDialogElo.getProgress());
             dialog.dismiss();
+            SavedGameManager.clearSavedGame(this);
             startNewGame(selectedMode, side, chosenElo, true);
             showScreen(SCREEN_GAME);
         });
@@ -1674,6 +1881,17 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         super.onResume();
         if (currentScreen == SCREEN_HOME) {
             startCrownAnimation();
+            boolean hasSavedGame = SavedGameManager.hasSavedGame(this);
+            homeActiveMatchPanel.setVisibility(hasSavedGame ? View.VISIBLE : View.GONE);
+            if (hasSavedGame) {
+                SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
+                if (savedState != null) {
+                    String modeText = (savedState.gameMode == MODE_PC_VS_PLAYER)
+                            ? "vs Computer (" + savedState.engineElo + " Elo)"
+                            : "2-Player Match";
+                    tvHomeActiveDetail.setText("Move " + savedState.moveNumber + " • " + savedState.turnText + " to move • " + modeText);
+                }
+            }
         }
     }
 
@@ -2008,6 +2226,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (etName != null) {
             etName.setText(currentName);
         }
+        if (tilName != null) {
+            tilName.setSuffixText(currentName.length() + "/30");
+        }
 
         String currentCountry = (profile != null && profile.getCountry() != null) ? profile.getCountry() : "";
         if (currentCountry.isEmpty()) {
@@ -2025,12 +2246,15 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             actvChessLevel.setText(currentLevel, false);
         }
 
-        // Text change clears errors
+        // Text change clears errors and dynamically updates character counter inside the input box
         if (etName != null) {
             etName.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                    if (tilName != null) tilName.setError(null);
+                    if (tilName != null) {
+                        tilName.setError(null);
+                        tilName.setSuffixText((s != null ? s.length() : 0) + "/30");
+                    }
                     if (layoutError != null) layoutError.setVisibility(View.GONE);
                 }
                 @Override public void afterTextChanged(Editable s) {}
@@ -2447,14 +2671,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showSetupError(String message) {
-        if (hapticEnabled && vibrator != null) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE));
-                } else {
-                    vibrator.vibrate(50);
-                }
-            } catch (Exception ignored) {}
+        if (hapticManager != null) {
+            hapticManager.playError();
         }
         tvSetupErrorMessage.setText(message);
         layoutSetupError.setVisibility(View.VISIBLE);
@@ -2475,6 +2693,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         TextView tvEloLabel = dialog.findViewById(R.id.tvAiDialogEloLabel);
         SeekBar sliderElo = dialog.findViewById(R.id.sliderAiDialogElo);
+        sliderElo.setMax(ELO_STEPS_COUNT);
         sliderElo.setProgress(eloToProgress(engineElo));
         tvEloLabel.setText(engineElo + " Elo • " + ChessEngine.getSkillTierName(engineElo));
 
@@ -2509,6 +2728,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             humanSide = side;
             int chosenElo = progressToElo(sliderElo.getProgress());
             dialog.dismiss();
+            SavedGameManager.clearSavedGame(this);
             startNewGame(MODE_PC_VS_PLAYER, side, chosenElo, true);
             showScreen(SCREEN_GAME);
         });
@@ -2657,6 +2877,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         dialog.setContentView(R.layout.dialog_confirm_exit_game);
 
         TextView btnClose = dialog.findViewById(R.id.btnCloseExitGame);
+        MaterialButton btnSaveLater = dialog.findViewById(R.id.btnSaveLaterExitGame);
         MaterialButton btnCancel = dialog.findViewById(R.id.btnCancelExitGame);
         MaterialButton btnConfirm = dialog.findViewById(R.id.btnConfirmExitGame);
 
@@ -2666,9 +2887,26 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (btnCancel != null) {
             btnCancel.setOnClickListener(v -> dialog.dismiss());
         }
+        if (btnSaveLater != null) {
+            btnSaveLater.setOnClickListener(v -> {
+                boolean success = SavedGameManager.saveGame(
+                        MainActivity.this, game, gameMode, humanSide, engineElo, chessBoardView.isFlipped()
+                );
+                if (success) {
+                    dialog.dismiss();
+                    Toast.makeText(MainActivity.this, "Match saved! You can resume anytime from the Home screen.", Toast.LENGTH_SHORT).show();
+                    showScreen(SCREEN_HOME);
+                } else {
+                    Toast.makeText(MainActivity.this, "Failed to save match. Please try again.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         if (btnConfirm != null) {
             btnConfirm.setOnClickListener(v -> {
                 dialog.dismiss();
+                SavedGameManager.clearSavedGame(MainActivity.this);
+                game.reset();
+                chessBoardView.invalidate();
                 showScreen(SCREEN_HOME);
             });
         }

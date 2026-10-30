@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/layoutLeaderboardRow"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -83,9 +84,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-black"
-            android:text="1450"
             android:textColor="@color/gold_accent"
-            android:textSize="16sp" />
+            android:textSize="16sp"
+            tools:text="1450" />
 
         <TextView
             android:layout_width="wrap_content"

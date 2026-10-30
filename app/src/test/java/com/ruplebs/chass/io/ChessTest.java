@@ -127,9 +127,9 @@ public class ChessTest {
 
     @Test
     public void testElo100Increments() {
-        // Test all 21 steps from 100 to 2100 in 100 increments
-        for (int step = 0; step <= 20; step++) {
-            int expectedElo = 100 + step * 100;
+        // Test all steps from 100 to 2100 in 100 increments (20 steps)
+        for (int step = 0; step <= MainActivity.ELO_STEPS_COUNT; step++) {
+            int expectedElo = MainActivity.MIN_ELO + step * MainActivity.ELO_STEP;
             assertEquals(expectedElo, MainActivity.progressToElo(step));
             assertEquals(step, MainActivity.eloToProgress(expectedElo));
         }
@@ -138,8 +138,8 @@ public class ChessTest {
         assertEquals(100, MainActivity.progressToElo(-5));
         assertEquals(2100, MainActivity.progressToElo(99));
         assertEquals(0, MainActivity.eloToProgress(0));
-        assertEquals(0, MainActivity.eloToProgress(50));
-        assertEquals(20, MainActivity.eloToProgress(2500));
+        assertEquals(1, MainActivity.eloToProgress(200));
+        assertEquals(MainActivity.ELO_STEPS_COUNT, MainActivity.eloToProgress(2500));
 
         // Test rounding of intermediate values
         assertEquals(1400, MainActivity.progressToElo(MainActivity.eloToProgress(1430)));

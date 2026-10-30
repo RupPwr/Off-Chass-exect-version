@@ -55,6 +55,9 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
                 : "";
         holder.tvStats.setText(uidText + player.getTotalWins() + "W • " + player.getTotalLosses() + "L • " + player.getTotalDraws() + "D");
 
+        // खिलाड़ी का वास्तविक सीज़न स्कोर (PTS) प्रदर्शित करें
+        holder.tvScore.setText(String.valueOf(player.getCurrentSeasonScore()));
+
         // Verified Google badge
         holder.ivVerified.setVisibility(player.isGoogleAccount() ? View.VISIBLE : View.GONE);
 

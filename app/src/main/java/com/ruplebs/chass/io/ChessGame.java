@@ -331,6 +331,26 @@ public final class ChessGame {
                 halfMoves + " " + fullMoves;
     }
 
+    public String toPgn() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < moveHistory.size(); i++) {
+            if (i % 2 == 0) {
+                int moveNum = (i / 2) + 1;
+                sb.append(moveNum).append(". ");
+            }
+            sb.append(moveHistory.get(i).san).append(" ");
+        }
+        return sb.toString().trim();
+    }
+
+    public boolean hasCastlingWk() { return wk; }
+    public boolean hasCastlingWq() { return wq; }
+    public boolean hasCastlingBk() { return bk; }
+    public boolean hasCastlingBq() { return bq; }
+    public int getEnPassantSquare() { return enPassant; }
+    public int getHalfMoves() { return halfMoves; }
+    public int getFullMoves() { return fullMoves; }
+
     public String describePosition() {
         if (resigned) {
             return (resignedSide == Side.WHITE) ? "White resigned — Black wins!" : "Black resigned — White wins!";
@@ -440,12 +460,29 @@ public final class ChessGame {
 
     public List<Move> legal(Side side) {
         List<Move> answer = new ArrayList<>();
+        FastState before = fastSnapshot();
         for (Move move : pseudo(side)) {
-            State before = snapshot();
             apply(move, false);
             boolean unsafe = check(side);
-            restore(before);
+            fastRestore(before);
             if (!unsafe) answer.add(move);
+        }
+        return answer;
+    }
+
+    /**
+     * केवल वैध कैप्चर और प्रमोशन चालें लौटाता है (क्विएसेंस सर्च के तीव्र निष्पादन हेतु)।
+     */
+    public List<Move> legalCaptures(Side side) {
+        List<Move> answer = new ArrayList<>();
+        FastState before = fastSnapshot();
+        for (Move move : pseudo(side)) {
+            if (board[move.to] != EMPTY || move.enPassant || move.promotion != 0) {
+                apply(move, false);
+                boolean unsafe = check(side);
+                fastRestore(before);
+                if (!unsafe) answer.add(move);
+            }
         }
         return answer;
     }
@@ -735,6 +772,31 @@ public final class ChessGame {
         lastMoveTo = s.lastTo;
     }
 
+    public FastState fastSnapshot() {
+        FastState s = new FastState();
+        System.arraycopy(board, 0, s.board, 0, 64);
+        s.turn = turn;
+        s.wk = wk; s.wq = wq; s.bk = bk; s.bq = bq;
+        s.ep = enPassant;
+        s.half = halfMoves;
+        s.fm = fullMoves;
+        return s;
+    }
+
+    public void fastRestore(FastState s) {
+        System.arraycopy(s.board, 0, board, 0, 64);
+        turn = s.turn;
+        wk = s.wk; wq = s.wq; bk = s.bk; bq = s.bq;
+        enPassant = s.ep;
+        halfMoves = s.half;
+        fullMoves = s.fm;
+    }
+
+    public void applyNullMove() {
+        turn = turn.opposite();
+        enPassant = -1;
+    }
+
     private void putRow(int r, String text) {
         for (int c = 0; c < 8; c++) board[i(r, c)] = text.charAt(c);
     }
@@ -769,6 +831,13 @@ public final class ChessGame {
             return name(from) + name(to) +
                     (promotion == 0 ? "" : String.valueOf(Character.toLowerCase(promotion)));
         }
+    }
+
+    public static final class FastState {
+        final char[] board = new char[64];
+        Side turn;
+        boolean wk, wq, bk, bq;
+        int ep, half, fm;
     }
 
     public static final class State {

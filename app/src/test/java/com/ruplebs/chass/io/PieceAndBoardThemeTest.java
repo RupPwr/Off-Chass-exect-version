@@ -7,19 +7,22 @@ public class PieceAndBoardThemeTest {
 
     @Test
     public void testPieceThemeManagerCountAndNames() {
-        assertEquals(5, PieceThemeManager.getThemeCount());
-        assertEquals("Neo", PieceThemeManager.getThemeName(PieceThemeManager.THEME_NEO));
-        assertEquals("Classic", PieceThemeManager.getThemeName(PieceThemeManager.THEME_CLASSIC));
-        assertEquals("Alpha", PieceThemeManager.getThemeName(PieceThemeManager.THEME_ALPHA));
-        assertEquals("Woodcraft", PieceThemeManager.getThemeName(PieceThemeManager.THEME_WOODCRAFT));
-        assertEquals("Obsidian", PieceThemeManager.getThemeName(PieceThemeManager.THEME_OBSIDIAN));
+        assertEquals(12, PieceThemeManager.getThemeCount());
+        String[] expectedNames = {
+                "Neo", "Alpha", "Staunton", "Merida", "Spatial", "Fantasy",
+                "Celtic", "Chessnut", "Pixel", "Pirouetti", "Governor", "Cardinal"
+        };
+        for (int i = 0; i < expectedNames.length; i++) {
+            assertEquals(expectedNames[i], PieceThemeManager.getThemeName(i));
+        }
     }
 
     @Test
-    public void testPieceThemeDrawablesForAllPieces() {
+    public void testPieceThemeDrawablesForStaticThemes() {
         char[] pieces = {'P', 'p', 'N', 'n', 'B', 'b', 'R', 'r', 'Q', 'q', 'K', 'k'};
 
-        for (int theme = 0; theme < PieceThemeManager.THEME_COUNT; theme++) {
+        // Neo (theme 0) and Alpha (theme 1) have native resource drawables
+        for (int theme = 0; theme < 2; theme++) {
             for (char p : pieces) {
                 int resId = PieceThemeManager.getDrawableRes(p, theme);
                 assertTrue("Piece " + p + " in theme " + theme + " should have a valid drawable resource", resId != 0);
@@ -29,13 +32,19 @@ public class PieceAndBoardThemeTest {
 
     @Test
     public void testBoardThemesCountAndComponents() {
-        assertEquals(8, ChessBoardView.THEMES.length);
-        assertEquals(8, ChessBoardView.THEME_NAMES.length);
+        assertEquals(12, ChessBoardView.THEMES.length);
+        assertEquals(12, ChessBoardView.THEME_NAMES.length);
+
+        String[] expectedNames = {
+                "Tournament", "Walnut", "Slate Navy", "Charcoal",
+                "Royal Blue", "Crimson", "Amber", "Midnight",
+                "Emerald", "Amethyst", "Ocean Teal", "Espresso"
+        };
 
         for (int i = 0; i < ChessBoardView.THEMES.length; i++) {
             assertEquals("Theme " + i + " must contain 3 colors (Light, Dark, Border)", 3, ChessBoardView.THEMES[i].length);
             assertNotNull(ChessBoardView.THEME_NAMES[i]);
-            assertFalse(ChessBoardView.THEME_NAMES[i].isEmpty());
+            assertEquals(expectedNames[i], ChessBoardView.THEME_NAMES[i]);
         }
     }
 
@@ -45,11 +54,11 @@ public class PieceAndBoardThemeTest {
         int pieceTheme = 4;
 
         // Changing board theme does not change piece theme
-        boardTheme = 5;
+        boardTheme = 8;
         assertEquals(4, pieceTheme);
 
         // Changing piece theme does not change board theme
-        pieceTheme = 1;
-        assertEquals(5, boardTheme);
+        pieceTheme = 10;
+        assertEquals(8, boardTheme);
     }
 }

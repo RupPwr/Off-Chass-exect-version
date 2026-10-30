@@ -57,7 +57,7 @@
                 android:layout_marginTop="12dp"
                 android:fontFamily="sans-serif"
                 android:lineSpacingExtra="3dp"
-                android:text="Are you sure you want to leave this game? Your match will remain saved and you can resume it anytime from the Home screen."
+                android:text="Save your match to resume later from the Home screen, keep playing, or leave without saving."
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
@@ -65,41 +65,65 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginTop="20dp"
+                android:orientation="vertical">
 
+                <!-- Save Later (Primary Action) -->
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCancelExitGame"
-                    android:layout_width="0dp"
+                    android:id="@+id/btnSaveLaterExitGame"
+                    android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/surface_elevated"
-                    android:fontFamily="sans-serif-bold"
-                    android:singleLine="true"
-                    android:text="Keep Playing"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp"
-                    app:cornerRadius="@dimen/corner_radius_button"
-                    app:strokeColor="@color/surface_card_border"
-                    app:strokeWidth="1dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnConfirmExitGame"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
                     android:backgroundTint="@color/gold_accent"
                     android:fontFamily="sans-serif-black"
                     android:singleLine="true"
-                    android:text="Leave Game"
+                    android:text="Save Later"
                     android:textAllCaps="false"
                     android:textColor="@color/bg_dark"
-                    android:textSize="14sp"
+                    android:textSize="15sp"
                     app:cornerRadius="@dimen/corner_radius_button" />
+
+                <!-- Secondary Actions: Keep Playing & Leave Game -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCancelExitGame"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/surface_elevated"
+                        android:fontFamily="sans-serif-bold"
+                        android:singleLine="true"
+                        android:text="Keep Playing"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        app:cornerRadius="@dimen/corner_radius_button"
+                        app:strokeColor="@color/surface_card_border"
+                        app:strokeWidth="1dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnConfirmExitGame"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/surface_elevated"
+                        android:fontFamily="sans-serif-bold"
+                        android:singleLine="true"
+                        android:text="Leave Game"
+                        android:textAllCaps="false"
+                        android:textColor="@color/red_accent"
+                        android:textSize="14sp"
+                        app:cornerRadius="@dimen/corner_radius_button"
+                        app:strokeColor="@color/surface_card_border"
+                        app:strokeWidth="1dp" />
+                </LinearLayout>
             </LinearLayout>
 
         </LinearLayout>
