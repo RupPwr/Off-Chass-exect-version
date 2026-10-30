@@ -73,6 +73,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private static final String KEY_ANIMATIONS = "animations_enabled";
     private static final String KEY_ARROW = "arrow_enabled";
     public static final String KEY_HIGHLIGHT_LAST_MOVE = "highlight_last_move";
+    public static final String KEY_SHOW_LEGAL_MOVE_DOTS = "show_legal_move_dots";
     public static final String KEY_SHOW_COORDINATES = "show_coordinates";
     public static final String KEY_CHECK_INDICATOR = "check_indicator";
     public static final String KEY_ALWAYS_PROMOTE_QUEEN = "always_promote_queen";
@@ -253,6 +254,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private SeekBar sliderSettingsElo;
     private SwitchMaterial switchAnimations;
     private SwitchMaterial switchHighlightLastMove;
+    private SwitchMaterial switchShowLegalMoveDots;
     private SwitchMaterial switchShowCoordinates;
     private SwitchMaterial switchCheckIndicator;
     private SwitchMaterial switchAlwaysPromoteToQueen;
@@ -261,6 +263,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private SwitchMaterial switchVibration;
 
     private boolean highlightLastMove = true;
+    private boolean showLegalMoveDots = true;
     private boolean showCoordinates = true;
     private boolean checkIndicator = true;
     private boolean alwaysPromoteToQueen = false;
@@ -280,6 +283,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         currentPieceThemeIndex = pieceIdx;
         boolean animsEnabled = prefs.getBoolean(KEY_ANIMATIONS, true);
         highlightLastMove = prefs.getBoolean(KEY_HIGHLIGHT_LAST_MOVE, true);
+        showLegalMoveDots = prefs.getBoolean(KEY_SHOW_LEGAL_MOVE_DOTS, true);
         showCoordinates = prefs.getBoolean(KEY_SHOW_COORDINATES, true);
         checkIndicator = prefs.getBoolean(KEY_CHECK_INDICATOR, true);
         alwaysPromoteToQueen = prefs.getBoolean(KEY_ALWAYS_PROMOTE_QUEEN, false);
@@ -304,6 +308,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         chessBoardView.setPieceThemeIndex(pieceIdx);
         chessBoardView.setAnimationsEnabled(animsEnabled);
         chessBoardView.setHighlightLastMove(highlightLastMove);
+        chessBoardView.setShowLegalMoveDots(showLegalMoveDots);
         chessBoardView.setShowCoordinates(showCoordinates);
         chessBoardView.setShowCheckIndicator(checkIndicator);
         chessBoardView.setAlwaysPromoteToQueen(alwaysPromoteToQueen);
@@ -448,6 +453,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         tvSettingsEloLabel = findViewById(R.id.tvSettingsEloLabel);
         sliderSettingsElo = findViewById(R.id.sliderSettingsElo);
         switchHighlightLastMove = findViewById(R.id.switchHighlightLastMove);
+        switchShowLegalMoveDots = findViewById(R.id.switchShowLegalMoveDots);
         switchShowCoordinates = findViewById(R.id.switchShowCoordinates);
         switchCheckIndicator = findViewById(R.id.switchCheckIndicator);
         switchAlwaysPromoteToQueen = findViewById(R.id.switchAlwaysPromoteToQueen);
@@ -525,6 +531,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             chessBoardView.setHighlightLastMove(isChecked);
             savePrefBoolean(KEY_HIGHLIGHT_LAST_MOVE, isChecked);
         });
+
+        if (switchShowLegalMoveDots != null) {
+            switchShowLegalMoveDots.setOnCheckedChangeListener((btn, isChecked) -> {
+                showLegalMoveDots = isChecked;
+                chessBoardView.setShowLegalMoveDots(isChecked);
+                savePrefBoolean(KEY_SHOW_LEGAL_MOVE_DOTS, isChecked);
+            });
+        }
 
         switchShowCoordinates.setOnCheckedChangeListener((btn, isChecked) -> {
             showCoordinates = isChecked;
@@ -729,6 +743,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             themePreviewBoardView.setThemes(themeIdx, pieceIdx);
         }
         if (switchHighlightLastMove != null) switchHighlightLastMove.setChecked(highlightLastMove);
+        if (switchShowLegalMoveDots != null) switchShowLegalMoveDots.setChecked(showLegalMoveDots);
         if (switchShowCoordinates != null) switchShowCoordinates.setChecked(showCoordinates);
         if (switchCheckIndicator != null) switchCheckIndicator.setChecked(checkIndicator);
         if (switchAlwaysPromoteToQueen != null) switchAlwaysPromoteToQueen.setChecked(alwaysPromoteToQueen);

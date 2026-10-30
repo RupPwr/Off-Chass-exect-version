@@ -68,6 +68,7 @@ public final class ChessBoardView extends View {
 
     // Game settings options
     private boolean highlightLastMove = true;
+    private boolean showLegalMoveDots = true;
     private boolean showCoordinates = true;
     private boolean showCheckIndicator = true;
     private boolean alwaysPromoteToQueen = false;
@@ -225,6 +226,15 @@ public final class ChessBoardView extends View {
         invalidate();
     }
 
+    public boolean isShowLegalMoveDots() {
+        return showLegalMoveDots;
+    }
+
+    public void setShowLegalMoveDots(boolean show) {
+        this.showLegalMoveDots = show;
+        invalidate();
+    }
+
     public boolean isShowCoordinates() {
         return showCoordinates;
     }
@@ -362,26 +372,28 @@ public final class ChessBoardView extends View {
         }
 
         // 6. Draw Legal Target Markers
-        for (int target : targets) {
-            int displayR = isFlipped ? 7 - (target / 8) : target / 8;
-            int displayC = isFlipped ? 7 - (target % 8) : target % 8;
-            float cx = left + (displayC + 0.5f) * sqSize;
-            float cy = top + (displayR + 0.5f) * sqSize;
+        if (showLegalMoveDots) {
+            for (int target : targets) {
+                int displayR = isFlipped ? 7 - (target / 8) : target / 8;
+                int displayC = isFlipped ? 7 - (target % 8) : target % 8;
+                float cx = left + (displayC + 0.5f) * sqSize;
+                float cy = top + (displayR + 0.5f) * sqSize;
 
-            if (game.pieceAt(target) != ChessGame.EMPTY) {
-                // Enemy capture target: vivid red ring with center dot
-                pDot.setColor(Color.argb(200, 239, 68, 68));
-                pDot.setStyle(Paint.Style.STROKE);
-                pDot.setStrokeWidth(sqSize * 0.09f);
-                canvas.drawCircle(cx, cy, sqSize * 0.38f, pDot);
+                if (game.pieceAt(target) != ChessGame.EMPTY) {
+                    // Enemy capture target: vivid red ring with center dot
+                    pDot.setColor(Color.argb(200, 239, 68, 68));
+                    pDot.setStyle(Paint.Style.STROKE);
+                    pDot.setStrokeWidth(sqSize * 0.09f);
+                    canvas.drawCircle(cx, cy, sqSize * 0.38f, pDot);
 
-                pDot.setStyle(Paint.Style.FILL);
-                canvas.drawCircle(cx, cy, sqSize * 0.08f, pDot);
-            } else {
-                // Empty destination: gentle green indicator dot
-                pDot.setColor(Color.argb(160, 34, 197, 94));
-                pDot.setStyle(Paint.Style.FILL);
-                canvas.drawCircle(cx, cy, sqSize * 0.16f, pDot);
+                    pDot.setStyle(Paint.Style.FILL);
+                    canvas.drawCircle(cx, cy, sqSize * 0.08f, pDot);
+                } else {
+                    // Empty destination: gentle green indicator dot
+                    pDot.setColor(Color.argb(160, 34, 197, 94));
+                    pDot.setStyle(Paint.Style.FILL);
+                    canvas.drawCircle(cx, cy, sqSize * 0.16f, pDot);
+                }
             }
         }
 
