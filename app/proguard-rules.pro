@@ -10,3 +10,10 @@
 
 # Keep PlayerProfile fields for Firestore serialization via toMap()/fromMap()
 -keep class com.ruplebs.chass.io.PlayerProfile { *; }
+
+# Strip debug and verbose logging statements in release builds for production privacy and performance
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+}

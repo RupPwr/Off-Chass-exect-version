@@ -11,3 +11,6 @@ third_party/downloads/
 .externalNativeBuild/
 captures/
 .DS_Store
+/app/release/
+*.aab
+*.apk

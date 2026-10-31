@@ -16,8 +16,8 @@ service cloud.firestore {
                     && request.resource.data.displayName.size() >= 1
                     && request.resource.data.displayName.size() <= 50
                     && request.resource.data.currentSeasonScore is number
-                    && request.resource.data.currentSeasonScore >= 100
-                    && request.resource.data.currentSeasonScore <= 9999
+                    && request.resource.data.currentSeasonScore >= 0
+                    && request.resource.data.currentSeasonScore <= 2100
                     && request.resource.data.totalWins is number
                     && request.resource.data.totalWins >= 0
                     && request.resource.data.totalLosses is number
@@ -34,8 +34,8 @@ service cloud.firestore {
                     && request.resource.data.displayName.size() >= 1
                     && request.resource.data.displayName.size() <= 50
                     && request.resource.data.currentSeasonScore is number
-                    && request.resource.data.currentSeasonScore >= 100
-                    && request.resource.data.currentSeasonScore <= 9999
+                    && request.resource.data.currentSeasonScore >= 0
+                    && request.resource.data.currentSeasonScore <= 2100
                     && request.resource.data.totalWins is number
                     && request.resource.data.totalWins >= 0
                     && request.resource.data.totalLosses is number
