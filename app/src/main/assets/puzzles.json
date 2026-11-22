@@ -1,0 +1,1364 @@
+[
+  {
+    "id": 1,
+    "title": "Level 1 \u2022 Kingside Demolition",
+    "theme": "Kingside Demolition",
+    "difficulty": "Beginner",
+    "fen": "2r3k1/6pp/p1q2r2/1pn2p2/1B1pPP2/3Pn1QB/1PP2R1P/6RK w - - 4 25",
+    "solution": [
+      "g3g7"
+    ],
+    "rating": 400
+  },
+  {
+    "id": 2,
+    "title": "Level 2 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Beginner",
+    "fen": "8/6pp/6k1/5pN1/5P2/5rPb/4R2P/6K1 b - - 1 35",
+    "solution": [
+      "f3f1"
+    ],
+    "rating": 403
+  },
+  {
+    "id": 3,
+    "title": "Level 3 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Beginner",
+    "fen": "4r1k1/6pp/1R3p2/P7/1P1p1B2/2b4P/5PP1/5K2 b - - 3 31",
+    "solution": [
+      "e8e1"
+    ],
+    "rating": 405
+  },
+  {
+    "id": 4,
+    "title": "Level 4 \u2022 Mate in 1",
+    "theme": "Mate in 1",
+    "difficulty": "Beginner",
+    "fen": "4r3/pp2rkp1/2p5/P2p2pP/R4bP1/2NQ4/1PP2P2/3KR3 b - - 0 25",
+    "solution": [
+      "e7e1"
+    ],
+    "rating": 425
+  },
+  {
+    "id": 5,
+    "title": "Level 5 \u2022 Kingside Demolition",
+    "theme": "Kingside Demolition",
+    "difficulty": "Beginner",
+    "fen": "1r3rk1/2p1qppb/p2n4/1p2p1Pp/4Qn1P/2P1N3/PPB2P1K/3R2R1 w - - 0 29",
+    "solution": [
+      "e4h7"
+    ],
+    "rating": 431
+  },
+  {
+    "id": 6,
+    "title": "Level 6 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Beginner",
+    "fen": "7k/6p1/2p4p/p3q3/P7/1P1B3P/2P3P1/5R1K w - - 0 33",
+    "solution": [
+      "f1f8"
+    ],
+    "rating": 437
+  },
+  {
+    "id": 7,
+    "title": "Level 7 \u2022 Back Rank Checkmate",
+    "theme": "Back Rank Checkmate",
+    "difficulty": "Beginner",
+    "fen": "5r1k/p5pp/1p2p3/6PP/4P3/8/PPPr4/1K3R2 w - - 0 27",
+    "solution": [
+      "f1f8"
+    ],
+    "rating": 442
+  },
+  {
+    "id": 8,
+    "title": "Level 8 \u2022 Mate in 1",
+    "theme": "Mate in 1",
+    "difficulty": "Beginner",
+    "fen": "rnb1k2r/bpqp1pp1/p3p3/7p/4P1n1/1NNB3P/PPP1QPP1/R1B2R1K b kq - 2 11",
+    "solution": [
+      "c7h2"
+    ],
+    "rating": 444
+  },
+  {
+    "id": 9,
+    "title": "Level 9 \u2022 Kingside Demolition",
+    "theme": "Kingside Demolition",
+    "difficulty": "Beginner",
+    "fen": "r2q3k/ppp3bp/3pPp2/2n1n3/4P2P/1B3P2/PPP3Q1/2K3RR w - - 0 24",
+    "solution": [
+      "g2g7"
+    ],
+    "rating": 445
+  },
+  {
+    "id": 10,
+    "title": "Level 10 \u2022 Kingside Demolition",
+    "theme": "Kingside Demolition",
+    "difficulty": "Beginner",
+    "fen": "r4rk1/pb2qppp/1pn1p3/2p5/1nP5/1PQ1PN2/PB2BPPP/R4RK1 w - - 5 14",
+    "solution": [
+      "c3g7"
+    ],
+    "rating": 446
+  },
+  {
+    "id": 11,
+    "title": "Level 11 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "1r4k1/p4ppp/2Q5/3pq3/8/P6P/2PR1PP1/1R4K1 b - - 0 26",
+    "solution": [
+      "b8b1",
+      "d2d1",
+      "b1d1"
+    ],
+    "rating": 1152
+  },
+  {
+    "id": 12,
+    "title": "Level 12 \u2022 Mate in 2",
+    "theme": "Mate in 2",
+    "difficulty": "Intermediate",
+    "fen": "Qn1qk2r/p4ppp/2p5/2bn4/4pPb1/2N4P/PPPP2P1/R1B1KBNR b KQk - 0 9",
+    "solution": [
+      "d8h4",
+      "g2g3",
+      "h4g3"
+    ],
+    "rating": 1152
+  },
+  {
+    "id": 13,
+    "title": "Level 13 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "6R1/p4p1p/2p1pp1k/6b1/2N5/6R1/4K1PP/2q5 w - - 2 30",
+    "solution": [
+      "g3h3",
+      "g5h4",
+      "h3h4"
+    ],
+    "rating": 1154
+  },
+  {
+    "id": 14,
+    "title": "Level 14 \u2022 X-Ray Skewer",
+    "theme": "X-Ray Skewer",
+    "difficulty": "Intermediate",
+    "fen": "6k1/r1b1q3/2p3p1/2Pp4/1P2p1n1/2B1P3/NQ6/2K4R w - - 2 37",
+    "solution": [
+      "h1h8",
+      "g8f7",
+      "h8h7",
+      "f7e8",
+      "h7e7"
+    ],
+    "rating": 1156
+  },
+  {
+    "id": 15,
+    "title": "Level 15 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "1r6/5k2/2Q1pNp1/p5Pp/1p2P2P/2P4R/KP3P2/3q4 b - - 0 31",
+    "solution": [
+      "b4b3",
+      "a2a3",
+      "d1a1"
+    ],
+    "rating": 1159
+  },
+  {
+    "id": 16,
+    "title": "Level 16 \u2022 Mate in 2",
+    "theme": "Mate in 2",
+    "difficulty": "Intermediate",
+    "fen": "4r1k1/1b1r1pPp/4p3/p5B1/5Q2/1P6/PbR3RP/7K b - - 0 36",
+    "solution": [
+      "d7d1",
+      "f4f1",
+      "d1f1"
+    ],
+    "rating": 1159
+  },
+  {
+    "id": 17,
+    "title": "Level 17 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "8/6k1/4p1pq/1p1pPp2/p2P1n2/2P1QNP1/PP3P1P/5K2 b - - 0 39",
+    "solution": [
+      "h6h3",
+      "f1e1",
+      "f4g2",
+      "e1d2",
+      "g2e3"
+    ],
+    "rating": 1161
+  },
+  {
+    "id": 18,
+    "title": "Level 18 \u2022 Mate in 2",
+    "theme": "Mate in 2",
+    "difficulty": "Intermediate",
+    "fen": "3r4/4kp1r/p2Np1p1/3bP3/P2n4/8/1P3RPP/5RK1 w - - 5 26",
+    "solution": [
+      "f2f7",
+      "h7f7",
+      "f1f7"
+    ],
+    "rating": 1162
+  },
+  {
+    "id": 19,
+    "title": "Level 19 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "5Q2/pbp3np/1p1pq1pk/1P6/P6P/6K1/8/8 w - - 0 33",
+    "solution": [
+      "f8f4",
+      "g6g5",
+      "f4g5"
+    ],
+    "rating": 1165
+  },
+  {
+    "id": 20,
+    "title": "Level 20 \u2022 Kingside Demolition",
+    "theme": "Kingside Demolition",
+    "difficulty": "Intermediate",
+    "fen": "r4rk1/6pp/1p1Bp3/p7/P1PP4/4nqP1/Q2R3P/4R1K1 b - - 2 25",
+    "solution": [
+      "f3f1",
+      "e1f1",
+      "f8f1"
+    ],
+    "rating": 1167
+  },
+  {
+    "id": 21,
+    "title": "Level 21 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "6k1/5pb1/p6p/1p4P1/8/5BQ1/PP1q1PP1/6K1 b - - 0 36",
+    "solution": [
+      "d2e1",
+      "g1h2",
+      "g7e5"
+    ],
+    "rating": 1171
+  },
+  {
+    "id": 22,
+    "title": "Level 22 \u2022 Kingside Demolition",
+    "theme": "Kingside Demolition",
+    "difficulty": "Intermediate",
+    "fen": "3r2k1/1p3pp1/pq1b3p/3P4/P7/3Q1N2/1r3PPP/1R1R2K1 b - - 1 23",
+    "solution": [
+      "b6f2",
+      "g1h1",
+      "f2g2"
+    ],
+    "rating": 1172
+  },
+  {
+    "id": 23,
+    "title": "Level 23 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "r2r1k2/5p1p/p4p2/1pP1p3/4b3/PN2P3/1P3PPP/2RR2K1 b - - 1 20",
+    "solution": [
+      "d8d1",
+      "c1d1",
+      "e4c2",
+      "d1d6",
+      "c2b3"
+    ],
+    "rating": 1172
+  },
+  {
+    "id": 24,
+    "title": "Level 24 \u2022 Mate in 2",
+    "theme": "Mate in 2",
+    "difficulty": "Intermediate",
+    "fen": "r4rk1/pp3p1p/2p3p1/q3Nb2/3Pn3/1Q1BP3/PP2KPPP/2R4R b - - 0 18",
+    "solution": [
+      "a5d2",
+      "e2f3",
+      "d2f2"
+    ],
+    "rating": 1173
+  },
+  {
+    "id": 25,
+    "title": "Level 25 \u2022 Mate in 2",
+    "theme": "Mate in 2",
+    "difficulty": "Intermediate",
+    "fen": "1rr3k1/5p1p/p5pQ/4p3/4q3/B1P1P3/PP1R1PPP/2KR4 b - - 0 27",
+    "solution": [
+      "c8c3",
+      "b2c3",
+      "b8b1"
+    ],
+    "rating": 1174
+  },
+  {
+    "id": 26,
+    "title": "Level 26 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "2Q5/p5pk/1r2p3/K2pP2p/3P4/2P4R/Pq6/8 w - - 0 42",
+    "solution": [
+      "h3h5",
+      "h7g6",
+      "c8e8"
+    ],
+    "rating": 1175
+  },
+  {
+    "id": 27,
+    "title": "Level 27 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "4k3/1R6/6N1/5p1p/7P/2r3PK/5b2/8 b - - 0 47",
+    "solution": [
+      "c3g3",
+      "h3h2",
+      "g3g6"
+    ],
+    "rating": 1178
+  },
+  {
+    "id": 28,
+    "title": "Level 28 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "4Q1bk/2p3p1/1p1p4/5Bp1/2q5/p6P/5P2/6K1 w - - 0 35",
+    "solution": [
+      "e8h5",
+      "g8h7",
+      "h5h7"
+    ],
+    "rating": 1180
+  },
+  {
+    "id": 29,
+    "title": "Level 29 \u2022 Mate in 2",
+    "theme": "Mate in 2",
+    "difficulty": "Intermediate",
+    "fen": "4kb1r/p4ppp/Qrn5/2qpP1Bb/8/5N1P/P2N1PP1/R4RK1 w k - 3 17",
+    "solution": [
+      "a6c8",
+      "c6d8",
+      "c8d8"
+    ],
+    "rating": 1181
+  },
+  {
+    "id": 30,
+    "title": "Level 30 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "8/p7/1p4k1/2pN2p1/4Pp2/P1P4r/1P2K1R1/8 b - - 7 50",
+    "solution": [
+      "f4f3",
+      "e2f2",
+      "f3g2"
+    ],
+    "rating": 1182
+  },
+  {
+    "id": 31,
+    "title": "Level 31 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Intermediate",
+    "fen": "r4rk1/pp1q2pp/3p1p2/2p2P2/5Q2/2Pn3P/PP1N1PP1/4RRK1 w - - 4 18",
+    "solution": [
+      "f4c4",
+      "d6d5",
+      "c4d3"
+    ],
+    "rating": 1185
+  },
+  {
+    "id": 32,
+    "title": "Level 32 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Intermediate",
+    "fen": "2r5/p2q1k1p/1p2p1p1/3b4/8/Q1n1PN2/5PPP/3R2K1 w - - 8 28",
+    "solution": [
+      "f3e5",
+      "f7e8",
+      "e5d7"
+    ],
+    "rating": 1186
+  },
+  {
+    "id": 33,
+    "title": "Level 33 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Intermediate",
+    "fen": "2k3nr/ppp2ppp/2n5/8/8/1Q2P3/q4rPP/1R2KB1R w K - 0 16",
+    "solution": [
+      "b3b7",
+      "c8d7",
+      "b1d1"
+    ],
+    "rating": 1188
+  },
+  {
+    "id": 34,
+    "title": "Level 34 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Intermediate",
+    "fen": "4r1r1/pp1knp1p/5p2/2pN3q/2P3bN/1P4P1/P2P1P1P/R3Q1K1 w - - 0 19",
+    "solution": [
+      "d5f6",
+      "d7d8",
+      "f6h5"
+    ],
+    "rating": 1188
+  },
+  {
+    "id": 35,
+    "title": "Level 35 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Intermediate",
+    "fen": "r1bqkb1r/1p1npp1p/p2p1np1/6B1/2PN4/3BP3/PP3PPP/RN1QK2R b KQkq c3 0 8",
+    "solution": [
+      "d8a5",
+      "b1c3",
+      "a5g5"
+    ],
+    "rating": 1191
+  },
+  {
+    "id": 36,
+    "title": "Level 36 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Intermediate",
+    "fen": "2r5/4kp2/p3p2q/1p3nNP/3rQP2/P1N5/1P3K2/6R1 w - - 0 35",
+    "solution": [
+      "e4b7",
+      "d4d7",
+      "b7c8"
+    ],
+    "rating": 1192
+  },
+  {
+    "id": 37,
+    "title": "Level 37 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Intermediate",
+    "fen": "r5k1/p5pp/1p5r/3p4/2pQ1P1q/2P1P2b/P1P1B1P1/R5K1 w - - 0 26",
+    "solution": [
+      "d4d5",
+      "h3e6",
+      "d5a8"
+    ],
+    "rating": 1193
+  },
+  {
+    "id": 38,
+    "title": "Level 38 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "8/3Q2pp/6k1/3K4/6P1/8/7P/q7 w - - 10 47",
+    "solution": [
+      "d7f5",
+      "g6h6",
+      "f5h5"
+    ],
+    "rating": 1196
+  },
+  {
+    "id": 39,
+    "title": "Level 39 \u2022 Mate in 2",
+    "theme": "Mate in 2",
+    "difficulty": "Intermediate",
+    "fen": "2rr1k1b/1q2p3/p1b1P1p1/np3pP1/3P1B2/1P1B1N2/P2N4/2R1K2R w K - 0 28",
+    "solution": [
+      "h1h8",
+      "f8g7",
+      "f4e5"
+    ],
+    "rating": 1198
+  },
+  {
+    "id": 40,
+    "title": "Level 40 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Intermediate",
+    "fen": "5rk1/p4p1p/4p1p1/5nq1/8/5QPP/5PK1/1R1R4 b - - 7 35",
+    "solution": [
+      "f5h4",
+      "g2f1",
+      "h4f3"
+    ],
+    "rating": 1204
+  },
+  {
+    "id": 41,
+    "title": "Level 41 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/1q3kpp/1P2p3/4Q3/5P2/4B2P/2r3PK/8 w - - 1 44",
+    "solution": [
+      "e5h5",
+      "f7e7",
+      "e3c5",
+      "c2c5",
+      "h5c5"
+    ],
+    "rating": 1700
+  },
+  {
+    "id": 42,
+    "title": "Level 42 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "r2q1rk1/p4p1p/1p3Qp1/2p4P/3p4/5R2/PPP2PP1/4R1K1 w - - 1 23",
+    "solution": [
+      "e1e7",
+      "d8e7",
+      "f6e7"
+    ],
+    "rating": 1700
+  },
+  {
+    "id": 43,
+    "title": "Level 43 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Advanced",
+    "fen": "r1b4r/pp1k2p1/2nb2qp/1B1p2B1/3p3Q/8/PPP2PPP/3RR1K1 w - - 0 18",
+    "solution": [
+      "h4g4",
+      "d7c7",
+      "g5d8",
+      "h8d8",
+      "g4g6"
+    ],
+    "rating": 1702
+  },
+  {
+    "id": 44,
+    "title": "Level 44 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "1r4k1/5p1p/3R2p1/1qN5/1r1Qp3/7P/5PPK/8 w - - 1 36",
+    "solution": [
+      "d6d8",
+      "b8d8",
+      "d4d8",
+      "g8g7",
+      "c5d7"
+    ],
+    "rating": 1703
+  },
+  {
+    "id": 45,
+    "title": "Level 45 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Advanced",
+    "fen": "r2q1rk1/pp1n1pbp/3B2p1/2pN4/Q3P3/8/PPP2PPP/R4RK1 b - - 0 13",
+    "solution": [
+      "d7b6",
+      "d5b6",
+      "a7b6",
+      "a4a8",
+      "d8a8"
+    ],
+    "rating": 1703
+  },
+  {
+    "id": 46,
+    "title": "Level 46 \u2022 Square Clearance",
+    "theme": "Square Clearance",
+    "difficulty": "Advanced",
+    "fen": "1r4k1/r5q1/p2p1pP1/4pn2/2p1P2Q/2Pb1BK1/P6R/2R5 w - - 0 36",
+    "solution": [
+      "e4f5",
+      "d3f5",
+      "f3d5"
+    ],
+    "rating": 1706
+  },
+  {
+    "id": 47,
+    "title": "Level 47 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "6k1/5pp1/pp6/3q3p/P2R2Q1/8/1Pr1r1PP/5R1K w - h6 0 27",
+    "solution": [
+      "g4e2",
+      "c2e2",
+      "d4d5"
+    ],
+    "rating": 1706
+  },
+  {
+    "id": 48,
+    "title": "Level 48 \u2022 Decoy & Attraction",
+    "theme": "Decoy & Attraction",
+    "difficulty": "Advanced",
+    "fen": "3r1b1R/1pq3p1/p1k3P1/3p4/1P1Q4/4PP2/P1P5/2K5 w - - 0 27",
+    "solution": [
+      "h8f8",
+      "d8f8",
+      "d4c5",
+      "c6d7",
+      "c5f8"
+    ],
+    "rating": 1709
+  },
+  {
+    "id": 49,
+    "title": "Level 49 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/8/8/p3b3/P1B2p1K/1Pk1p2P/6P1/8 b - - 0 50",
+    "solution": [
+      "c3d2",
+      "h4g4",
+      "e3e2",
+      "c4e2",
+      "d2e2"
+    ],
+    "rating": 1709
+  },
+  {
+    "id": 50,
+    "title": "Level 50 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/8/1k6/8/p7/1p1N2P1/5KP1/r3R3 b - - 1 55",
+    "solution": [
+      "a1e1",
+      "f2e1",
+      "a4a3",
+      "e1d2",
+      "a3a2",
+      "d2c3",
+      "a2a1q"
+    ],
+    "rating": 1710
+  },
+  {
+    "id": 51,
+    "title": "Level 51 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "4qk2/1b3R2/p7/1p2Q3/4P2P/P2P3K/2r5/3R4 b - - 0 41",
+    "solution": [
+      "e8f7",
+      "e5h8",
+      "f8e7"
+    ],
+    "rating": 1711
+  },
+  {
+    "id": 52,
+    "title": "Level 52 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Advanced",
+    "fen": "r2qr1k1/p5bp/1pp1N1p1/8/2Q2p2/2P1n2P/PP3PP1/R1B1RNK1 b - - 0 18",
+    "solution": [
+      "e3c4",
+      "e6d8",
+      "e8e1"
+    ],
+    "rating": 1712
+  },
+  {
+    "id": 53,
+    "title": "Level 53 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Advanced",
+    "fen": "r1b5/1p3kpQ/p1nBpn2/3p4/3P4/P1N5/1PP1B1qP/2K2R2 b - - 0 17",
+    "solution": [
+      "g2f1",
+      "e2f1",
+      "f6h7"
+    ],
+    "rating": 1712
+  },
+  {
+    "id": 54,
+    "title": "Level 54 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/8/2p4K/1p3kp1/1P6/2P4P/8/8 b - - 0 52",
+    "solution": [
+      "g5g4",
+      "h3g4",
+      "f5g4"
+    ],
+    "rating": 1712
+  },
+  {
+    "id": 55,
+    "title": "Level 55 \u2022 Decoy & Attraction",
+    "theme": "Decoy & Attraction",
+    "difficulty": "Advanced",
+    "fen": "8/4rkb1/R5R1/5P1p/P6P/6P1/1r2p3/4K3 w - - 0 45",
+    "solution": [
+      "g6g7",
+      "f7g7",
+      "f5f6",
+      "g7f7",
+      "f6e7"
+    ],
+    "rating": 1716
+  },
+  {
+    "id": 56,
+    "title": "Level 56 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/4r1k1/2P2R1p/4qQp1/3p4/7P/6P1/6K1 b - - 6 43",
+    "solution": [
+      "e5f6",
+      "f5f6",
+      "g7f6"
+    ],
+    "rating": 1717
+  },
+  {
+    "id": 57,
+    "title": "Level 57 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "2r5/8/8/pNp1r2p/4NppP/1P1k4/2R2K2/8 w - - 0 43",
+    "solution": [
+      "c2d2",
+      "d3e4",
+      "b5d6"
+    ],
+    "rating": 1718
+  },
+  {
+    "id": 58,
+    "title": "Level 58 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Advanced",
+    "fen": "r5k1/pp4p1/1n6/3pB3/3P2pb/2N2Q2/PP6/2K3R1 b - - 0 24",
+    "solution": [
+      "g4f3",
+      "g1g7",
+      "g8f8"
+    ],
+    "rating": 1719
+  },
+  {
+    "id": 59,
+    "title": "Level 59 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "2kr4/2pR4/2P1K1P1/8/8/4n3/p7/8 w - - 0 50",
+    "solution": [
+      "d7d8",
+      "c8d8",
+      "g6g7",
+      "a2a1q",
+      "g7g8q"
+    ],
+    "rating": 1719
+  },
+  {
+    "id": 60,
+    "title": "Level 60 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Advanced",
+    "fen": "r1b2r2/pp2n1p1/1qn1ppk1/3pP1N1/3P3P/P7/1P1Q1PP1/RN2K2R w KQ - 0 14",
+    "solution": [
+      "h4h5",
+      "g6h6",
+      "g5e6",
+      "h6h7",
+      "e6f8"
+    ],
+    "rating": 1720
+  },
+  {
+    "id": 61,
+    "title": "Level 61 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/8/3p4/2kP2P1/1p6/2pK4/P7/8 b - - 0 42",
+    "solution": [
+      "c5d5",
+      "g5g6",
+      "d5e6",
+      "g6g7",
+      "e6f7",
+      "a2a4",
+      "b4a3",
+      "g7g8r",
+      "f7g8"
+    ],
+    "rating": 1723
+  },
+  {
+    "id": 62,
+    "title": "Level 62 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Advanced",
+    "fen": "1k1R3r/1p6/2b5/2p2p2/1bP5/1P3N1p/RP6/1KB5 b - - 0 29",
+    "solution": [
+      "h8d8",
+      "c1f4",
+      "b8c8",
+      "a2a8",
+      "c8d7",
+      "f3e5",
+      "d7e8",
+      "a8d8",
+      "e8d8"
+    ],
+    "rating": 1725
+  },
+  {
+    "id": 63,
+    "title": "Level 63 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Advanced",
+    "fen": "b3k2r/4bpp1/2q1p2p/1p1nP3/1Pp1N3/2P1B3/2B2PPP/3QR1K1 b k - 1 19",
+    "solution": [
+      "d5c3",
+      "d1g4",
+      "c3e4"
+    ],
+    "rating": 1726
+  },
+  {
+    "id": 64,
+    "title": "Level 64 \u2022 Decoy & Attraction",
+    "theme": "Decoy & Attraction",
+    "difficulty": "Advanced",
+    "fen": "5rk1/5ppp/1p6/1q3P1Q/2pp3P/6R1/6PK/8 w - - 0 31",
+    "solution": [
+      "g3g7",
+      "g8g7",
+      "f5f6",
+      "g7f6",
+      "h5b5"
+    ],
+    "rating": 1727
+  },
+  {
+    "id": 65,
+    "title": "Level 65 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Advanced",
+    "fen": "r4rk1/3nqpp1/2N1bn1p/3p4/1p1P4/2NQP2P/1PB2PP1/R4RK1 b - - 0 18",
+    "solution": [
+      "e7d6",
+      "a1a8",
+      "f8a8",
+      "c6b4",
+      "d6b4"
+    ],
+    "rating": 1727
+  },
+  {
+    "id": 66,
+    "title": "Level 66 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/p1N3pp/5k2/2PB2b1/1P4b1/P2r4/6K1/4R3 w - - 1 32",
+    "solution": [
+      "c7e8",
+      "f6g6",
+      "d5e4"
+    ],
+    "rating": 1727
+  },
+  {
+    "id": 67,
+    "title": "Level 67 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "6k1/p1Q2p1p/4p1p1/3p4/1r6/7P/q4PP1/5RK1 w - - 0 27",
+    "solution": [
+      "c7c8",
+      "g8g7",
+      "c8c3",
+      "d5d4",
+      "c3b4"
+    ],
+    "rating": 1729
+  },
+  {
+    "id": 68,
+    "title": "Level 68 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Advanced",
+    "fen": "8/8/3n1P2/2k1K3/2pp4/P7/8/3B4 b - - 3 63",
+    "solution": [
+      "d4d3",
+      "f6f7",
+      "d6f7"
+    ],
+    "rating": 1729
+  },
+  {
+    "id": 69,
+    "title": "Level 69 \u2022 Hanging Piece Capture",
+    "theme": "Hanging Piece Capture",
+    "difficulty": "Advanced",
+    "fen": "r4rk1/pp3pBp/4p3/3p2qB/Q1p5/2PbP3/PP1N1P1P/R3K2R b KQ - 0 15",
+    "solution": [
+      "g5h5",
+      "a4d1",
+      "h5d1",
+      "a1d1",
+      "g8g7"
+    ],
+    "rating": 1730
+  },
+  {
+    "id": 70,
+    "title": "Level 70 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Advanced",
+    "fen": "4r2k/p3q1p1/7p/2R5/2PpN3/6P1/4Q2P/6K1 b - - 0 39",
+    "solution": [
+      "e7c5",
+      "e4c5",
+      "e8e2"
+    ],
+    "rating": 1730
+  },
+  {
+    "id": 71,
+    "title": "Level 71 \u2022 Mate in 3",
+    "theme": "Mate in 3",
+    "difficulty": "Expert",
+    "fen": "rn3k1N/p1pn3p/8/3b2B1/3p4/N7/PP4PP/4R1K1 w - - 4 22",
+    "solution": [
+      "g5h6",
+      "f8g8",
+      "e1e8",
+      "d7f8",
+      "e8f8"
+    ],
+    "rating": 1730
+  },
+  {
+    "id": 72,
+    "title": "Level 72 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Expert",
+    "fen": "r4rk1/Rq3ppp/1n2p3/Q2pN3/2pP4/4P3/1PP2PPP/R5K1 b - - 0 19",
+    "solution": [
+      "a8a7",
+      "a5a7",
+      "f8a8",
+      "a7a8",
+      "b6a8"
+    ],
+    "rating": 1732
+  },
+  {
+    "id": 73,
+    "title": "Level 73 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Expert",
+    "fen": "r1b2k1r/pp3ppp/2p5/2bp4/5Pnq/1B2BN2/PPP3PP/RN1QR2K b - - 5 15",
+    "solution": [
+      "c5e3",
+      "f3h4",
+      "g4f2",
+      "h1g1",
+      "f2d1"
+    ],
+    "rating": 1734
+  },
+  {
+    "id": 74,
+    "title": "Level 74 \u2022 Absolute Pin",
+    "theme": "Absolute Pin",
+    "difficulty": "Expert",
+    "fen": "3r2r1/Qpqkbp2/p1p1p2p/3nP3/8/2P1NP1N/PP6/1K1R3R w - - 4 26",
+    "solution": [
+      "c3c4",
+      "b7b6",
+      "a7c7",
+      "d7c7",
+      "c4d5"
+    ],
+    "rating": 1735
+  },
+  {
+    "id": 75,
+    "title": "Level 75 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "3R4/6pk/2r2p1p/p1N1P3/1p3P2/1Pb4P/6P1/6K1 w - - 2 34",
+    "solution": [
+      "e5e6",
+      "c6e6",
+      "c5e6"
+    ],
+    "rating": 1736
+  },
+  {
+    "id": 76,
+    "title": "Level 76 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "3R4/8/8/5p2/8/3p3P/1k3rP1/3K4 w - - 0 49",
+    "solution": [
+      "d8d3",
+      "f2g2",
+      "d3d2",
+      "g2d2",
+      "d1d2"
+    ],
+    "rating": 1736
+  },
+  {
+    "id": 77,
+    "title": "Level 77 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Expert",
+    "fen": "2rq1r2/p1n1bpk1/1p2p1pN/3nP2p/3P3P/P2Q1N2/1P4P1/RBB3K1 w - - 2 22",
+    "solution": [
+      "h6f7",
+      "f8f7",
+      "d3g6"
+    ],
+    "rating": 1737
+  },
+  {
+    "id": 78,
+    "title": "Level 78 \u2022 Tactical Fork",
+    "theme": "Tactical Fork",
+    "difficulty": "Expert",
+    "fen": "r2qkb1r/pp2pppp/3p1n2/4n3/4b1PN/2PB3P/PP3P2/RNBQK2R w KQkq - 0 12",
+    "solution": [
+      "d3e4",
+      "f6e4",
+      "d1a4",
+      "e5c6",
+      "a4e4"
+    ],
+    "rating": 1737
+  },
+  {
+    "id": 79,
+    "title": "Level 79 \u2022 Square Clearance",
+    "theme": "Square Clearance",
+    "difficulty": "Expert",
+    "fen": "r2q1r2/1n4pk/p6p/1ppN1pb1/3n1B2/P2PN2P/1PPQ1PP1/R3R1K1 b - - 1 21",
+    "solution": [
+      "g5f4",
+      "d5f4",
+      "d8g5",
+      "d2d1",
+      "g5f4"
+    ],
+    "rating": 1738
+  },
+  {
+    "id": 80,
+    "title": "Level 80 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Expert",
+    "fen": "r2qr1k1/pb2bppp/2p2n2/3pN1B1/2P5/4P3/PPQ1BPPP/3RK2R b K - 4 13",
+    "solution": [
+      "e7b4",
+      "e1f1",
+      "e8e5"
+    ],
+    "rating": 1738
+  },
+  {
+    "id": 81,
+    "title": "Level 81 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "4q1r1/k2r1Rp1/ppQ4p/3p4/3P4/2P1P3/PP4P1/2K2R2 b - - 0 35",
+    "solution": [
+      "d7f7",
+      "f1f7",
+      "e8f7"
+    ],
+    "rating": 1739
+  },
+  {
+    "id": 82,
+    "title": "Level 82 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "8/1bpp2k1/1p5r/1P2P3/3P1P2/2P1n1K1/Q5P1/8 b - - 1 30",
+    "solution": [
+      "h6g6",
+      "g3f2",
+      "g6g2"
+    ],
+    "rating": 1741
+  },
+  {
+    "id": 83,
+    "title": "Level 83 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "8/8/1n4kP/1P2Kp2/3P4/2p1N3/8/8 b - - 5 49",
+    "solution": [
+      "b6c4",
+      "e3c4",
+      "c3c2"
+    ],
+    "rating": 1743
+  },
+  {
+    "id": 84,
+    "title": "Level 84 \u2022 Deflection Tactic",
+    "theme": "Deflection Tactic",
+    "difficulty": "Expert",
+    "fen": "3rr1k1/1p3pq1/p1n1b2p/2b3p1/QP6/P2BPNB1/5PPP/R2R2K1 b - b3 0 20",
+    "solution": [
+      "d8d3",
+      "d1d3",
+      "g7a1"
+    ],
+    "rating": 1743
+  },
+  {
+    "id": 85,
+    "title": "Level 85 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "6k1/8/4p1p1/1P5p/1B2PP2/3pbK1P/2p5/4R3 b - - 3 36",
+    "solution": [
+      "d3d2",
+      "b4d2",
+      "e3d2",
+      "b5b6",
+      "d2e1"
+    ],
+    "rating": 1743
+  },
+  {
+    "id": 86,
+    "title": "Level 86 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "8/8/2R4r/6k1/4p3/8/4KP2/8 w - - 0 52",
+    "solution": [
+      "c6h6",
+      "g5h6",
+      "e2e3",
+      "h6g5",
+      "e3e4",
+      "g5f6",
+      "e4f4"
+    ],
+    "rating": 1743
+  },
+  {
+    "id": 87,
+    "title": "Level 87 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Expert",
+    "fen": "6r1/1pp2rpk/p5R1/3qpP1n/8/2P3Q1/PP3P1K/6R1 w - - 0 36",
+    "solution": [
+      "g6h6",
+      "g7h6",
+      "g3g8"
+    ],
+    "rating": 1743
+  },
+  {
+    "id": 88,
+    "title": "Level 88 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Expert",
+    "fen": "r4rk1/5p2/p2p2np/1p3b1Q/2p1P2q/2P5/PPB3PP/RN2R1K1 w - - 1 21",
+    "solution": [
+      "h5h4",
+      "g6h4",
+      "e4f5"
+    ],
+    "rating": 1744
+  },
+  {
+    "id": 89,
+    "title": "Level 89 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "4r3/pp3kp1/5q2/3P3R/2Q5/2b3PP/P4P1K/3R4 b - - 2 34",
+    "solution": [
+      "f6f2",
+      "h2h1",
+      "f2f3"
+    ],
+    "rating": 1744
+  },
+  {
+    "id": 90,
+    "title": "Level 90 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Expert",
+    "fen": "5r1k/pQ4p1/6qp/5r2/3Pp1b1/2P5/P2B1PPP/R4R1K b - - 0 22",
+    "solution": [
+      "f5f2",
+      "f1f2",
+      "f8f2"
+    ],
+    "rating": 1745
+  },
+  {
+    "id": 91,
+    "title": "Level 91 \u2022 Square Clearance",
+    "theme": "Square Clearance",
+    "difficulty": "Expert",
+    "fen": "5r2/pp3pk1/2p1pRp1/6Qp/2P5/P7/1q1r2PP/5R1K w - - 2 32",
+    "solution": [
+      "f6g6",
+      "f7g6",
+      "g5e7",
+      "g7h6",
+      "e7f8",
+      "b2g7",
+      "f8f4",
+      "h6h7",
+      "f4d2"
+    ],
+    "rating": 1745
+  },
+  {
+    "id": 92,
+    "title": "Level 92 \u2022 Decoy & Attraction",
+    "theme": "Decoy & Attraction",
+    "difficulty": "Expert",
+    "fen": "r4rk1/1q1p2pp/p3p3/2p1Q3/8/1B6/PPP2PbP/3RR1K1 w - - 0 22",
+    "solution": [
+      "d1d7",
+      "b7d7",
+      "b3e6",
+      "g8h8",
+      "e6d7"
+    ],
+    "rating": 1748
+  },
+  {
+    "id": 93,
+    "title": "Level 93 \u2022 Deflection Tactic",
+    "theme": "Deflection Tactic",
+    "difficulty": "Expert",
+    "fen": "2r3k1/2r4p/4p1p1/1p1q1pP1/p2P1P1Q/P6R/4bB2/2R3K1 w - - 6 35",
+    "solution": [
+      "h4h7",
+      "c7h7",
+      "c1c8",
+      "g8g7",
+      "c8c7"
+    ],
+    "rating": 1749
+  },
+  {
+    "id": 94,
+    "title": "Level 94 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "6k1/8/5B2/1R3K2/6p1/6P1/P4P1q/8 b - - 0 41",
+    "solution": [
+      "h2h5",
+      "f6g5",
+      "h5f7",
+      "f5g4",
+      "f7c4"
+    ],
+    "rating": 1749
+  },
+  {
+    "id": 95,
+    "title": "Level 95 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "8/6k1/5R2/1K4Pp/1PP5/8/6r1/8 b - - 0 63",
+    "solution": [
+      "g2g5",
+      "b5a6",
+      "g7f6"
+    ],
+    "rating": 1751
+  },
+  {
+    "id": 96,
+    "title": "Level 96 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Expert",
+    "fen": "r3kr2/npp2pQ1/p1bqpP1B/3n4/1P6/P1N5/5PPP/R4RK1 w q - 2 25",
+    "solution": [
+      "c3e4",
+      "e8c8",
+      "e4d6"
+    ],
+    "rating": 1753
+  },
+  {
+    "id": 97,
+    "title": "Level 97 \u2022 Discovered Attack",
+    "theme": "Discovered Attack",
+    "difficulty": "Expert",
+    "fen": "r4r1k/pp4pp/2pp1b2/4p3/N2qP3/3Q4/PPP2PPP/3RR1K1 w - - 4 17",
+    "solution": [
+      "d3b3",
+      "b7b5",
+      "d1d4"
+    ],
+    "rating": 1755
+  },
+  {
+    "id": 98,
+    "title": "Level 98 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Expert",
+    "fen": "r1b2rk1/p3n1b1/6pp/1q1np3/2RpNPPP/3Q3N/1PPB4/3B1RK1 w - - 4 23",
+    "solution": [
+      "c4c8",
+      "b5d3",
+      "c8f8",
+      "a8f8",
+      "c2d3"
+    ],
+    "rating": 1755
+  },
+  {
+    "id": 99,
+    "title": "Level 99 \u2022 Tactical Blow",
+    "theme": "Tactical Blow",
+    "difficulty": "Expert",
+    "fen": "2r1r1k1/pp3pp1/4bb1p/2qN4/Q7/1P1RPN2/P4PPP/3R2K1 b - - 0 19",
+    "solution": [
+      "e6d5",
+      "a4e8",
+      "c8e8"
+    ],
+    "rating": 1756
+  },
+  {
+    "id": 100,
+    "title": "Level 100 \u2022 Endgame Breakthrough",
+    "theme": "Endgame Breakthrough",
+    "difficulty": "Expert",
+    "fen": "Qr5k/5pp1/5N1p/4q3/4P3/8/7P/R6K b - - 7 36",
+    "solution": [
+      "g7f6",
+      "a8b8",
+      "e5b8"
+    ],
+    "rating": 1759
+  }
+]

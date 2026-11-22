@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardPuzzleLevel"
+    android:layout_width="match_parent"
+    android:layout_height="78dp"
+    android:layout_margin="4dp"
+    android:background="@drawable/bg_puzzle_level_unlocked"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:id="@+id/tvLevelNumber"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:fontFamily="sans-serif-black"
+            android:text="1"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp" />
+
+        <ImageView
+            android:id="@+id/ivLevelLock"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_lock"
+            android:visibility="gone"
+            app:tint="@color/text_secondary" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/ivLevelStatus"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_marginEnd="3dp"
+            android:src="@drawable/ic_check_gold"
+            app:tint="@color/green_accent" />
+
+        <TextView
+            android:id="@+id/tvLevelStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-bold"
+            android:letterSpacing="0.04"
+            android:text="SOLVED"
+            android:textColor="@color/green_accent"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+</LinearLayout>
+

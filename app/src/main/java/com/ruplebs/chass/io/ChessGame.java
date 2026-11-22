@@ -122,6 +122,103 @@ public final class ChessGame {
         this.lastMoveTo = -1;
     }
 
+    /**
+     * Loads a standard FEN (Forsyth-Edwards Notation) position into the game.
+     * Resets move history, updates castling/en-passant rights, and evaluates outcome.
+     *
+     * @param fen Standard FEN string (e.g. "r1bqkb1r/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 4")
+     * @return true if FEN was parsed and loaded successfully, false if malformed
+     */
+    public boolean loadFen(String fen) {
+        if (fen == null) return false;
+        String clean = fen.trim();
+        if (clean.isEmpty()) return false;
+        String[] parts = clean.split("\\s+");
+        if (parts.length < 1) return false;
+
+        String[] ranks = parts[0].split("/");
+        if (ranks.length != 8) return false;
+
+        char[] newBoard = new char[64];
+        Arrays.fill(newBoard, EMPTY);
+
+        for (int r = 0; r < 8; r++) {
+            String rank = ranks[r];
+            int c = 0;
+            for (int i = 0; i < rank.length(); i++) {
+                char ch = rank.charAt(i);
+                if (ch >= '1' && ch <= '8') {
+                    c += (ch - '0');
+                } else if ("prnbqkPRNBQK".indexOf(ch) >= 0) {
+                    if (c >= 8) return false;
+                    newBoard[i(r, c)] = ch;
+                    c++;
+                } else {
+                    return false;
+                }
+            }
+            if (c != 8) return false;
+        }
+
+        Side newTurn = Side.WHITE;
+        if (parts.length > 1) {
+            newTurn = "b".equalsIgnoreCase(parts[1]) ? Side.BLACK : Side.WHITE;
+        }
+
+        boolean newWk = false, newWq = false, newBk = false, newBq = false;
+        if (parts.length > 2) {
+            String rights = parts[2];
+            newWk = rights.contains("K");
+            newWq = rights.contains("Q");
+            newBk = rights.contains("k");
+            newBq = rights.contains("q");
+        }
+
+        int newEp = -1;
+        if (parts.length > 3 && !"-".equals(parts[3])) {
+            try {
+                newEp = parse(parts[3]);
+            } catch (Exception ignored) {
+                newEp = -1;
+            }
+        }
+
+        int newHalf = 0;
+        if (parts.length > 4) {
+            try {
+                newHalf = Integer.parseInt(parts[4]);
+            } catch (Exception ignored) {}
+        }
+
+        int newFull = 1;
+        if (parts.length > 5) {
+            try {
+                newFull = Integer.parseInt(parts[5]);
+            } catch (Exception ignored) {}
+        }
+
+        System.arraycopy(newBoard, 0, this.board, 0, 64);
+        this.turn = newTurn;
+        this.wk = newWk;
+        this.wq = newWq;
+        this.bk = newBk;
+        this.bq = newBq;
+        this.enPassant = newEp;
+        this.halfMoves = newHalf;
+        this.fullMoves = newFull;
+        this.outcome = Outcome.PLAYING;
+        this.resigned = false;
+        this.resignedSide = null;
+        this.undoStack.clear();
+        this.moveHistory.clear();
+        this.positions = new HashMap<>();
+        this.lastMoveFrom = -1;
+        this.lastMoveTo = -1;
+        remember();
+        this.outcome = outcome();
+        return true;
+    }
+
     public char pieceAt(int square) {
         return valid(square) ? board[square] : EMPTY;
     }
@@ -149,6 +246,14 @@ public final class ChessGame {
 
     public int legalMoveCount() {
         return legal(turn).size();
+    }
+
+    public boolean hasLegalMoves(Side side) {
+        return !legal(side).isEmpty();
+    }
+
+    public boolean hasLegalMoves() {
+        return !legal(turn).isEmpty();
     }
 
     public static boolean isWhite(char piece) {

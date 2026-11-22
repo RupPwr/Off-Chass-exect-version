@@ -4,6 +4,7 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -13,7 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.VibrationEffect;
+import android.os.SystemClock;
 import android.os.Vibrator;
 import android.view.View;
 import android.view.ViewGroup;
@@ -60,12 +61,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     public static final int MODE_PC_VS_PLAYER = 0;
     public static final int MODE_TWO_PLAYER = 1;
+    public static final int MODE_PUZZLE = 2;
 
     public static final int SCREEN_HOME = 0;
     public static final int SCREEN_GAME = 1;
     public static final int SCREEN_SETTINGS = 2;
     public static final int SCREEN_LEADERBOARD = 3;
     public static final int SCREEN_PROFILE_SETUP = 4;
+    public static final int SCREEN_PUZZLES_LIST = 5;
 
     private static final String PREFS_NAME = "chass_prefs";
     public static final String KEY_SOUND = "sound_enabled";
@@ -78,6 +81,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     public static final String KEY_SHOW_COORDINATES = "show_coordinates";
     public static final String KEY_CHECK_INDICATOR = "check_indicator";
     public static final String KEY_ALWAYS_PROMOTE_QUEEN = "always_promote_queen";
+    private static final String KEY_AUTO_ROTATE_BOARD = "auto_rotate_board";
     private static final String KEY_ELO = "engine_elo";
     private static final String KEY_MODE = "game_mode";
     private static final String KEY_STAT_PLAYED = "stat_played";
@@ -205,10 +209,30 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private LinearLayout cardModeAi;
     private TextView tvHomeAiSubtitle;
     private LinearLayout cardModePassAndPlay;
+    private LinearLayout cardModePuzzles;
+    private TextView tvHomePuzzlesSubtitle;
     private TextView tvStatPlayed;
     private TextView tvStatWins;
     private TextView tvStatLosses;
     private TextView tvStatDraws;
+
+    // Puzzle Screen & Mode Views
+    private View layoutPuzzlesListScreen;
+    private RecyclerView rvPuzzlesGrid;
+    private TextView tvPuzzlesSolvedCount;
+    private ProgressBar pbPuzzlesProgress;
+    private MaterialButton btnFilterAll;
+    private MaterialButton btnFilterBeginner;
+    private MaterialButton btnFilterIntermediate;
+    private MaterialButton btnFilterAdvanced;
+    private PuzzleAdapter puzzleAdapter;
+    private Puzzle currentPuzzle = null;
+    private int currentPuzzleStep = 0;
+    private int puzzlePlayerMovesCount = 0;
+    private boolean isPuzzleDeviated = false;
+    private static final int PUZZLE_BOT_ELO = 2100;
+    private boolean isPuzzleFailed = false;
+    private boolean isPuzzleSolved = false;
 
     // Game Screen Views
     private ChessBoardView chessBoardView;
@@ -259,6 +283,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private SwitchMaterial switchShowCoordinates;
     private SwitchMaterial switchCheckIndicator;
     private SwitchMaterial switchAlwaysPromoteToQueen;
+    private SwitchMaterial switchAutoRotateBoard;
     private SwitchMaterial switchSound;
     private SwitchMaterial switchVibration;
 
@@ -272,6 +297,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private boolean showCoordinates = true;
     private boolean checkIndicator = true;
     private boolean alwaysPromoteToQueen = false;
+    private boolean autoRotateBoard = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -291,6 +317,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         showCoordinates = prefs.getBoolean(KEY_SHOW_COORDINATES, true);
         checkIndicator = prefs.getBoolean(KEY_CHECK_INDICATOR, true);
         alwaysPromoteToQueen = prefs.getBoolean(KEY_ALWAYS_PROMOTE_QUEEN, false);
+        autoRotateBoard = prefs.getBoolean(KEY_AUTO_ROTATE_BOARD, true);
         if (prefs.contains("show_arrow_move") || prefs.contains("arrow_enabled")) {
             prefs.edit().remove("show_arrow_move").remove("arrow_enabled").apply();
         }
@@ -417,10 +444,28 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         cardModeAi = findViewById(R.id.cardModeAi);
         tvHomeAiSubtitle = findViewById(R.id.tvHomeAiSubtitle);
         cardModePassAndPlay = findViewById(R.id.cardModePassAndPlay);
+        cardModePuzzles = findViewById(R.id.cardModePuzzles);
+        tvHomePuzzlesSubtitle = findViewById(R.id.tvHomePuzzlesSubtitle);
         tvStatPlayed = findViewById(R.id.tvStatPlayed);
         tvStatWins = findViewById(R.id.tvStatWins);
         tvStatLosses = findViewById(R.id.tvStatLosses);
         tvStatDraws = findViewById(R.id.tvStatDraws);
+
+        // Puzzles Screen Views
+        layoutPuzzlesListScreen = findViewById(R.id.layoutPuzzlesListScreen);
+        rvPuzzlesGrid = findViewById(R.id.rvPuzzlesGrid);
+        tvPuzzlesSolvedCount = findViewById(R.id.tvPuzzlesSolvedCount);
+        pbPuzzlesProgress = findViewById(R.id.pbPuzzlesProgress);
+        btnFilterAll = findViewById(R.id.btnFilterAll);
+        btnFilterBeginner = findViewById(R.id.btnFilterBeginner);
+        btnFilterIntermediate = findViewById(R.id.btnFilterIntermediate);
+        btnFilterAdvanced = findViewById(R.id.btnFilterAdvanced);
+
+        if (rvPuzzlesGrid != null) {
+            rvPuzzlesGrid.setLayoutManager(new GridLayoutManager(this, 4));
+            puzzleAdapter = new PuzzleAdapter(this, PuzzleManager.getAllPuzzles(this), this::startPuzzle);
+            rvPuzzlesGrid.setAdapter(puzzleAdapter);
+        }
 
         // Game Screen Views
         chessBoardView = findViewById(R.id.chessBoardView);
@@ -430,6 +475,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         cardTopPlayer = findViewById(R.id.cardTopPlayer);
         ivTopAvatar = findViewById(R.id.ivTopAvatar);
         tvTopName = findViewById(R.id.tvTopName);
+        if (tvTopName != null) tvTopName.setSelected(true);
         tvTopDiff = findViewById(R.id.tvTopDiff);
         tvTopStatus = findViewById(R.id.tvTopStatus);
         layoutTopCapturedContainer = findViewById(R.id.layoutTopCapturedContainer);
@@ -439,6 +485,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         cardBottomPlayer = findViewById(R.id.cardBottomPlayer);
         ivBottomAvatar = findViewById(R.id.ivBottomAvatar);
         tvBottomName = findViewById(R.id.tvBottomName);
+        if (tvBottomName != null) tvBottomName.setSelected(true);
         tvBottomDiff = findViewById(R.id.tvBottomDiff);
         tvTurnIndicator = findViewById(R.id.tvTurnIndicator);
         layoutBottomCapturedContainer = findViewById(R.id.layoutBottomCapturedContainer);
@@ -466,6 +513,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         switchShowCoordinates = findViewById(R.id.switchShowCoordinates);
         switchCheckIndicator = findViewById(R.id.switchCheckIndicator);
         switchAlwaysPromoteToQueen = findViewById(R.id.switchAlwaysPromoteToQueen);
+        switchAutoRotateBoard = findViewById(R.id.switchAutoRotateBoard);
         switchAnimations = findViewById(R.id.switchAnimations);
         switchSound = findViewById(R.id.switchSound);
         switchVibration = findViewById(R.id.switchVibration);
@@ -480,16 +528,34 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private void setupListeners() {
         // Top Bar Navigation
         btnTopBack.setOnClickListener(v -> {
-            if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
+            if (isAnyDialogShowing()) {
+                dismissActiveDialog();
+                return;
+            }
+            if (currentScreen == SCREEN_GAME && gameMode == MODE_PUZZLE) {
+                if (!isPuzzleSolved && !isPuzzleFailed) {
+                    showConfirmExitPuzzleDialog();
+                } else {
+                    showScreen(SCREEN_PUZZLES_LIST);
+                }
+            } else if (currentScreen == SCREEN_PUZZLES_LIST) {
+                showScreen(SCREEN_HOME);
+            } else if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
                 showConfirmExitGameDialog();
             } else {
                 showScreen(SCREEN_HOME);
             }
         });
-        btnTopProfileAvatar.setOnClickListener(v -> showProfileDialog());
+        btnTopProfileAvatar.setOnClickListener(v -> {
+            if (isAnyDialogShowing()) return;
+            showProfileDialog();
+        });
         MaterialButton btnHomeEditProfile = findViewById(R.id.btnHomeEditProfile);
         if (btnHomeEditProfile != null) {
-            btnHomeEditProfile.setOnClickListener(v -> showProfileDialog());
+            btnHomeEditProfile.setOnClickListener(v -> {
+                if (isAnyDialogShowing()) return;
+                showProfileDialog();
+            });
         }
 
         // Bottom Navigation Bar
@@ -503,12 +569,24 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         // Home Screen Game Mode Cards
         updateHomeAiSubtitle();
-        cardModeAi.setOnClickListener(v -> showAiSetupDialog());
+        cardModeAi.setOnClickListener(v -> {
+            if (isAnyDialogShowing()) return;
+            showAiSetupDialog();
+        });
         cardModePassAndPlay.setOnClickListener(v -> {
             SavedGameManager.clearSavedGame(this);
             startNewGame(MODE_TWO_PLAYER, ChessGame.Side.WHITE, engineElo, true);
             showScreen(SCREEN_GAME);
         });
+        if (cardModePuzzles != null) {
+            cardModePuzzles.setOnClickListener(v -> showScreen(SCREEN_PUZZLES_LIST));
+        }
+
+        // Puzzle Filters
+        if (btnFilterAll != null) btnFilterAll.setOnClickListener(v -> updatePuzzleFilter("All", btnFilterAll));
+        if (btnFilterBeginner != null) btnFilterBeginner.setOnClickListener(v -> updatePuzzleFilter("Beginner", btnFilterBeginner));
+        if (btnFilterIntermediate != null) btnFilterIntermediate.setOnClickListener(v -> updatePuzzleFilter("Intermediate", btnFilterIntermediate));
+        if (btnFilterAdvanced != null) btnFilterAdvanced.setOnClickListener(v -> updatePuzzleFilter("Advanced", btnFilterAdvanced));
         btnHomeResumeMatch.setOnClickListener(v -> {
             SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
             if (savedState != null && savedState.game != null) {
@@ -521,6 +599,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
                 chessBoardView.setGame(this.game);
                 chessBoardView.setFlipped(savedState.isFlipped);
+                chessBoardView.setTwoPlayerMode(savedState.gameMode == MODE_TWO_PLAYER);
                 chessBoardView.setInputEnabled(true);
 
                 // Consume snapshot upon resume as per requirements
@@ -543,16 +622,38 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         });
 
         // Game Screen Controls
-        btnNewGame.setOnClickListener(v -> showNewGameDialog());
-        btnUndo.setOnClickListener(v -> handleUndo());
+        btnNewGame.setOnClickListener(v -> {
+            if (isAnyDialogShowing()) return;
+            if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+                startPuzzle(currentPuzzle);
+            } else {
+                showNewGameDialog();
+            }
+        });
+        btnUndo.setOnClickListener(v -> {
+            if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+                startPuzzle(currentPuzzle);
+            } else {
+                handleUndo();
+            }
+        });
         btnFlip.setOnClickListener(v -> chessBoardView.setFlipped(!chessBoardView.isFlipped()));
         if (btnResign != null) {
-            btnResign.setOnClickListener(v -> showResignDialog());
+            btnResign.setOnClickListener(v -> {
+                if (isAnyDialogShowing()) return;
+                showResignDialog();
+            });
         }
 
         // Settings Screen Controls
-        btnSelectBoardTheme.setOnClickListener(v -> showBoardSelectionDialog());
-        btnSelectPieceTheme.setOnClickListener(v -> showPieceSelectionDialog());
+        btnSelectBoardTheme.setOnClickListener(v -> {
+            if (isAnyDialogShowing()) return;
+            showBoardSelectionDialog();
+        });
+        btnSelectPieceTheme.setOnClickListener(v -> {
+            if (isAnyDialogShowing()) return;
+            showPieceSelectionDialog();
+        });
 
         sliderSettingsElo.setMax(ELO_STEPS_COUNT);
         sliderSettingsElo.setProgress(eloToProgress(engineElo));
@@ -603,6 +704,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             savePrefBoolean(KEY_ALWAYS_PROMOTE_QUEEN, isChecked);
         });
 
+        switchAutoRotateBoard.setOnCheckedChangeListener((btn, isChecked) -> {
+            autoRotateBoard = isChecked;
+            savePrefBoolean(KEY_AUTO_ROTATE_BOARD, isChecked);
+            if (isChecked) {
+                updateAutomaticPieceOrientation();
+            } else {
+                updateAutomaticPieceOrientation();
+            }
+        });
+
         switchAnimations.setOnCheckedChangeListener((btn, isChecked) -> {
             chessBoardView.setAnimationsEnabled(isChecked);
             savePrefBoolean(KEY_ANIMATIONS, isChecked);
@@ -627,13 +738,22 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         // Settings Legal Documents Listeners
         if (btnSettingsTerms != null) {
-            btnSettingsTerms.setOnClickListener(v -> showTermsAndConditionsDialog());
+            btnSettingsTerms.setOnClickListener(v -> {
+                if (isAnyDialogShowing()) return;
+                showTermsAndConditionsDialog();
+            });
         }
         if (btnSettingsPrivacy != null) {
-            btnSettingsPrivacy.setOnClickListener(v -> showPrivacyPolicyDialog());
+            btnSettingsPrivacy.setOnClickListener(v -> {
+                if (isAnyDialogShowing()) return;
+                showPrivacyPolicyDialog();
+            });
         }
         if (btnSettingsLicenses != null) {
-            btnSettingsLicenses.setOnClickListener(v -> showOpenSourceLicensesDialog());
+            btnSettingsLicenses.setOnClickListener(v -> {
+                if (isAnyDialogShowing()) return;
+                showOpenSourceLicensesDialog();
+            });
         }
 
         // Profile Setup Screen Listeners
@@ -685,6 +805,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         layoutSettingsScreen.setVisibility(screen == SCREEN_SETTINGS ? View.VISIBLE : View.GONE);
         layoutLeaderboardScreen.setVisibility(screen == SCREEN_LEADERBOARD ? View.VISIBLE : View.GONE);
         layoutProfileSetupScreen.setVisibility(screen == SCREEN_PROFILE_SETUP ? View.VISIBLE : View.GONE);
+        if (layoutPuzzlesListScreen != null) {
+            layoutPuzzlesListScreen.setVisibility(screen == SCREEN_PUZZLES_LIST ? View.VISIBLE : View.GONE);
+        }
 
         // Bottom Navigation Bar: auto-hide on Game Screen and Profile Setup Screen
         bottomNavigationBar.setVisibility((screen == SCREEN_GAME || screen == SCREEN_PROFILE_SETUP) ? View.GONE : View.VISIBLE);
@@ -728,15 +851,34 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 }
             }
             updateHomeAiSubtitle();
+            updatePuzzlesProgressUi();
             refreshStatsUi();
             updateProfileUi(AuthManager.getInstance().getCurrentProfile());
         } else if (screen == SCREEN_GAME) {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
             btnTopProfileAvatar.setVisibility(View.GONE);
-            tvAppTitle.setText(gameMode == MODE_PC_VS_PLAYER ? "vs Computer" : "2-Player Match");
+        }
+
+        if (screen == SCREEN_GAME) {
+            updateAutomaticPieceOrientation();
+            if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+                tvAppTitle.setText("Puzzle #" + currentPuzzle.id + " • " + getPuzzleMoveCounterString());
+            } else {
+                tvAppTitle.setText(gameMode == MODE_PC_VS_PLAYER ? "vs Computer" : "2-Player Match");
+            }
             chessBoardView.invalidate();
             stopCrownAnimation();
+        } else if (screen == SCREEN_PUZZLES_LIST) {
+            btnTopBack.setVisibility(View.VISIBLE);
+            ivBrandIcon.setVisibility(View.GONE);
+            btnTopProfileAvatar.setVisibility(View.GONE);
+            tvAppTitle.setText("Chess Puzzles");
+            stopCrownAnimation();
+            if (puzzleAdapter != null) {
+                puzzleAdapter.notifyDataSetChanged();
+            }
+            updatePuzzlesProgressUi();
         } else if (screen == SCREEN_LEADERBOARD) {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
@@ -751,15 +893,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             tvAppTitle.setText("Settings");
             stopCrownAnimation();
         }
-    }
-
-    private void toggleSound() {
-        boolean newState = !soundManager.isEnabled();
-        soundManager.setEnabled(newState);
-        switchSound.setChecked(newState);
-        savePrefBoolean(KEY_SOUND, newState);
-        updateSoundButtonIcon();
-        Toast.makeText(this, newState ? "Sound enabled" : "Sound muted", Toast.LENGTH_SHORT).show();
     }
 
     private void updateSoundButtonIcon() {
@@ -806,9 +939,34 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (switchShowCoordinates != null) switchShowCoordinates.setChecked(showCoordinates);
         if (switchCheckIndicator != null) switchCheckIndicator.setChecked(checkIndicator);
         if (switchAlwaysPromoteToQueen != null) switchAlwaysPromoteToQueen.setChecked(alwaysPromoteToQueen);
+        if (switchAutoRotateBoard != null) switchAutoRotateBoard.setChecked(autoRotateBoard);
         if (switchAnimations != null) switchAnimations.setChecked(anims);
         if (switchSound != null) switchSound.setChecked(sound);
         if (switchVibration != null) switchVibration.setChecked(haptic);
+    }
+
+    // Centralized modal dialog tracking to prevent duplicate / concurrent popups
+    private Dialog activeDialog = null;
+    private long lastDialogLaunchTime = 0L;
+    private static final long DIALOG_DEBOUNCE_MS = 450L;
+
+    public boolean isAnyDialogShowing() {
+        return activeDialog != null && activeDialog.isShowing();
+    }
+
+    public Dialog getActiveDialog() {
+        return activeDialog;
+    }
+
+    public void dismissActiveDialog() {
+        if (activeDialog != null) {
+            try {
+                if (activeDialog.isShowing()) {
+                    activeDialog.dismiss();
+                }
+            } catch (Exception ignored) {}
+            activeDialog = null;
+        }
     }
 
     /**
@@ -820,6 +978,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setWindowAnimations(android.R.style.Animation_Dialog);
             DisplayMetrics dm = getResources().getDisplayMetrics();
             int screenWidth = dm.widthPixels;
             // 90% of screen width on phones, capped at 385dp on tablets for a compact, clean look
@@ -833,7 +992,28 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showCustomDialog(Dialog dialog) {
+        showCustomDialog(dialog, false);
+    }
+
+    private void showCustomDialog(Dialog dialog, boolean allowChild) {
         if (isFinishing() || isDestroyed() || dialog == null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) {
+            return;
+        }
+        if (activeDialog != null && activeDialog.isShowing() && !allowChild) {
+            return;
+        }
+        lastDialogLaunchTime = now;
+        final Dialog parentDialog = (allowChild && activeDialog != null && activeDialog.isShowing()) ? activeDialog : null;
+        activeDialog = dialog;
+
+        dialog.setOnDismissListener(d -> {
+            if (activeDialog == dialog) {
+                activeDialog = parentDialog;
+            }
+        });
+
         setupDialogWindow(dialog);
         dialog.setOnShowListener(d -> setupDialogWindow(dialog));
         dialog.show();
@@ -844,6 +1024,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setWindowAnimations(android.R.style.Animation_Dialog);
             DisplayMetrics dm = getResources().getDisplayMetrics();
             int screenWidth = dm.widthPixels;
             int screenHeight = dm.heightPixels;
@@ -862,7 +1043,18 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private void showLegalDialog(String title, String subtitle, String htmlContent) {
         if (isFinishing() || isDestroyed()) return;
+        if (activeDialog != null && activeDialog.isShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+        lastDialogLaunchTime = now;
+
         Dialog dialog = new Dialog(this);
+        activeDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (activeDialog == dialog) {
+                activeDialog = null;
+            }
+        });
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_legal_doc);
 
@@ -979,6 +1171,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showBoardSelectionDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_select_board);
@@ -1012,6 +1209,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
         int inactiveColor = ContextCompat.getColor(this, R.color.text_secondary);
 
+        final boolean[] isSelectionHandled = new boolean[] { false };
+
         for (int i = 0; i < 12; i++) {
             final int index = i;
             MiniBoardPatternView mini = dialog.findViewById(miniIds[i]);
@@ -1034,6 +1233,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             if (card != null) {
                 card.setBackgroundResource(i == currentBoardThemeIndex ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
                 card.setOnClickListener(v -> {
+                    if (isSelectionHandled[0]) return;
+                    isSelectionHandled[0] = true;
+                    card.setEnabled(false);
                     selectBoardTheme(index);
                     dialog.dismiss();
                 });
@@ -1044,6 +1246,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showPieceSelectionDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_select_pieces);
@@ -1087,6 +1294,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int activeColor = ContextCompat.getColor(this, R.color.gold_accent);
         int inactiveColor = ContextCompat.getColor(this, R.color.text_secondary);
 
+        final boolean[] isSelectionHandled = new boolean[] { false };
+
         for (int i = 0; i < PieceThemeManager.THEME_COUNT; i++) {
             final int index = i;
 
@@ -1116,6 +1325,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             if (card != null) {
                 card.setBackgroundResource(i == currentPieceThemeIndex ? R.drawable.bg_nav_pill : R.drawable.bg_card_rounded);
                 card.setOnClickListener(v -> {
+                    if (isSelectionHandled[0]) return;
+                    isSelectionHandled[0] = true;
+                    card.setEnabled(false);
                     selectPieceTheme(index);
                     dialog.dismiss();
                 });
@@ -1126,11 +1338,33 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void refreshStatsUi() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        tvStatPlayed.setText(String.valueOf(prefs.getInt(KEY_STAT_PLAYED, 0)));
-        tvStatWins.setText(String.valueOf(prefs.getInt(KEY_STAT_WINS, 0)));
-        tvStatLosses.setText(String.valueOf(prefs.getInt(KEY_STAT_LOSSES, 0)));
-        tvStatDraws.setText(String.valueOf(prefs.getInt(KEY_STAT_DRAWS, 0)));
+        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
+        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
+        int wins = 0;
+        int losses = 0;
+        int draws = 0;
+
+        if (profile != null) {
+            wins = profile.getTotalWins();
+            losses = profile.getTotalLosses();
+            draws = profile.getTotalDraws();
+        } else if (user != null) {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            wins = prefs.getInt(KEY_STAT_WINS + "_" + user.getUid(), prefs.getInt(KEY_STAT_WINS, 0));
+            losses = prefs.getInt(KEY_STAT_LOSSES + "_" + user.getUid(), prefs.getInt(KEY_STAT_LOSSES, 0));
+            draws = prefs.getInt(KEY_STAT_DRAWS + "_" + user.getUid(), prefs.getInt(KEY_STAT_DRAWS, 0));
+        } else {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            wins = prefs.getInt(KEY_STAT_WINS, 0);
+            losses = prefs.getInt(KEY_STAT_LOSSES, 0);
+            draws = prefs.getInt(KEY_STAT_DRAWS, 0);
+        }
+
+        int played = wins + losses + draws;
+        tvStatPlayed.setText(String.valueOf(played));
+        tvStatWins.setText(String.valueOf(wins));
+        tvStatLosses.setText(String.valueOf(losses));
+        tvStatDraws.setText(String.valueOf(draws));
     }
 
     public void startNewGame(int mode, ChessGame.Side side, int elo, boolean notifyBanner) {
@@ -1151,6 +1385,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         } else {
             chessBoardView.setFlipped(false);
         }
+        chessBoardView.setTwoPlayerMode(gameMode == MODE_TWO_PLAYER);
 
         updateUi();
 
@@ -1160,7 +1395,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                     showBanner(R.drawable.ic_circle_status, R.color.green_accent,
                             "Game Started — You play White. Select a piece to move", R.drawable.bg_banner_normal);
                 } else {
-                    showBanner(R.drawable.ic_robot, R.color.gold_accent,
+                    showBanner(R.drawable.ic_computer, R.color.gold_accent,
                             "Game Started — Computer (White) is calculating opening move...", R.drawable.bg_banner_thinking);
                     triggerAiMove();
                 }
@@ -1173,11 +1408,21 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private void updateUi() {
         boolean isAiMode = (gameMode == MODE_PC_VS_PLAYER);
+        chessBoardView.setTwoPlayerMode(gameMode == MODE_TWO_PLAYER);
+        if (cardTopPlayer != null) {
+            cardTopPlayer.setRotation(gameMode == MODE_TWO_PLAYER ? 180f : 0f);
+        }
 
         // Player Labels and Avatars
-        if (isAiMode) {
+        if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+            tvTopName.setText("Opponent (" + PUZZLE_BOT_ELO + " Elo • " + currentPuzzle.theme + ")");
+            ivTopAvatar.setImageResource(R.drawable.ic_computer);
+            boolean isWhite = (currentPuzzle.toMove == ChessGame.Side.WHITE);
+            tvBottomName.setText("You (" + (isWhite ? "White" : "Black") + ")");
+            ivBottomAvatar.setImageResource(R.drawable.ic_person);
+        } else if (isAiMode) {
             tvTopName.setText("Computer (" + engineElo + " Elo)");
-            ivTopAvatar.setImageResource(R.drawable.ic_robot);
+            ivTopAvatar.setImageResource(R.drawable.ic_computer);
             tvBottomName.setText(humanSide == ChessGame.Side.WHITE ? "You (White)" : "You (Black)");
             ivBottomAvatar.setImageResource(R.drawable.ic_person);
         } else {
@@ -1186,6 +1431,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             tvBottomName.setText("Player 1 (White)");
             ivBottomAvatar.setImageResource(R.drawable.ic_person);
         }
+
+        if (tvTopName != null) tvTopName.setSelected(true);
+        if (tvBottomName != null) tvBottomName.setSelected(true);
 
         // Captured Pieces Rendering (External 2-row layout with exact piece icons)
         List<Character> p1Captured;
@@ -1228,7 +1476,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         } else {
             boolean isWhiteTurn = (game.sideToMove() == ChessGame.Side.WHITE);
             boolean isTopTurn;
-            if (isAiMode) {
+            if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+                isTopTurn = (game.sideToMove() != currentPuzzle.toMove);
+            } else if (isAiMode) {
                 isTopTurn = (game.sideToMove() != humanSide);
             } else {
                 isTopTurn = !isWhiteTurn; // Black is player 2 (top)
@@ -1238,7 +1488,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 if (cardTopPlayer != null) cardTopPlayer.setBackgroundResource(R.drawable.bg_player_card_active);
                 if (cardBottomPlayer != null) cardBottomPlayer.setBackgroundResource(R.drawable.bg_player_card_inactive);
                 tvTopStatus.setVisibility(View.VISIBLE);
-                if (isAiMode) {
+                if (gameMode == MODE_PUZZLE) {
+                    tvTopStatus.setText("Responding (" + PUZZLE_BOT_ELO + " Elo)...");
+                    tvTopStatus.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
+                } else if (isAiMode) {
                     tvTopStatus.setText("Thinking...");
                     tvTopStatus.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
                 } else {
@@ -1251,35 +1504,74 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 if (cardBottomPlayer != null) cardBottomPlayer.setBackgroundResource(R.drawable.bg_player_card_active);
                 if (cardTopPlayer != null) cardTopPlayer.setBackgroundResource(R.drawable.bg_player_card_inactive);
                 tvTurnIndicator.setVisibility(View.VISIBLE);
-                String statusText = game.isCheck() ? "Check!" : (isAiMode ? "Your turn" : "To move");
+                String statusText = game.isCheck() ? "Check!" : (isAiMode || gameMode == MODE_PUZZLE ? "Your turn" : "To move");
                 tvTurnIndicator.setText(statusText);
                 tvTurnIndicator.setTextColor(ContextCompat.getColor(this, game.isCheck() ? R.color.red_accent : R.color.green_accent));
                 tvTopStatus.setVisibility(View.GONE);
             }
 
-            boolean isHumanTurn = !isAiMode || (game.sideToMove() == humanSide);
+            boolean isHumanTurn;
+            if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+                isHumanTurn = !isPuzzleFailed && !isPuzzleSolved && (game.sideToMove() == currentPuzzle.toMove);
+            } else {
+                isHumanTurn = !isAiMode || (game.sideToMove() == humanSide);
+            }
             chessBoardView.setInputEnabled(isHumanTurn);
         }
 
-        // Move History List
-        StringBuilder historySb = new StringBuilder();
-        List<ChessGame.MoveRecord> history = game.getHistory();
-        if (history.isEmpty()) {
-            historySb.append("No moves played yet");
-        } else {
-            for (int i = 0; i < history.size(); i++) {
-                if (i % 2 == 0) {
-                    historySb.append((i / 2 + 1)).append(". ");
-                }
-                historySb.append(history.get(i).san).append("  ");
+        // Move History List / Puzzle Status & Header Title
+        if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+            String moveCountStr = getPuzzleMoveCounterString();
+
+            if (currentScreen == SCREEN_GAME && tvAppTitle != null) {
+                tvAppTitle.setText("Puzzle #" + currentPuzzle.id + " • " + moveCountStr);
             }
+
+            StringBuilder historySb = new StringBuilder();
+            List<ChessGame.MoveRecord> history = game.getHistory();
+            if (history.isEmpty()) {
+                historySb.append("Move ").append(moveCountStr).append(" • ").append(currentPuzzle.theme);
+            } else {
+                historySb.append("Move ").append(moveCountStr).append(" • ");
+                for (int i = 0; i < history.size(); i++) {
+                    if (i % 2 == 0) {
+                        historySb.append((i / 2 + 1)).append(". ");
+                    }
+                    historySb.append(history.get(i).san).append("  ");
+                }
+            }
+            tvMoveHistory.setText(historySb.toString().trim());
+        } else {
+            if (currentScreen == SCREEN_GAME && tvAppTitle != null) {
+                tvAppTitle.setText(gameMode == MODE_PC_VS_PLAYER ? "vs Computer" : "2-Player Match");
+            }
+            StringBuilder historySb = new StringBuilder();
+            List<ChessGame.MoveRecord> history = game.getHistory();
+            if (history.isEmpty()) {
+                historySb.append("No moves played yet");
+            } else {
+                for (int i = 0; i < history.size(); i++) {
+                    if (i % 2 == 0) {
+                        historySb.append((i / 2 + 1)).append(". ");
+                    }
+                    historySb.append(history.get(i).san).append("  ");
+                }
+            }
+            tvMoveHistory.setText(historySb.toString().trim());
         }
-        tvMoveHistory.setText(historySb.toString().trim());
         if (hsvMoveHistory != null) {
             hsvMoveHistory.post(() -> hsvMoveHistory.fullScroll(View.FOCUS_RIGHT));
         }
 
+        updateAutomaticPieceOrientation();
         chessBoardView.invalidate();
+    }
+
+    private void updateAutomaticPieceOrientation() {
+        boolean enabled = autoRotateBoard && gameMode == MODE_TWO_PLAYER && game != null;
+        boolean animate = enabled && currentScreen == SCREEN_GAME && !game.isGameOver();
+        boolean blackToMove = game != null && game.sideToMove() == ChessGame.Side.BLACK;
+        chessBoardView.setAutomaticPieceOrientation(enabled, blackToMove, animate);
     }
 
     private void showBanner(int iconRes, int tintRes, String text, int backgroundRes) {
@@ -1365,6 +1657,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             iv.setLayoutParams(lp);
             iv.setImageDrawable(d);
             iv.setContentDescription("Captured piece");
+            if (gameMode == MODE_TWO_PLAYER && row1 == layoutTopCapturedRow1) {
+                iv.setRotation(180f);
+            }
 
             if (i < 8) {
                 row1.addView(iv);
@@ -1376,15 +1671,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
     }
 
-    private String buildCapturedString(List<Character> list) {
-        if (list == null || list.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder();
-        for (char c : list) {
-            sb.append(Character.toUpperCase(c)).append(" ");
-        }
-        return sb.toString().trim();
-    }
-
     @Override
     public void onMoveCompleted(ChessGame.MoveEvent event) {
         soundManager.play(event);
@@ -1393,6 +1679,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
 
         updateUi();
+
+        if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
+            List<ChessGame.MoveRecord> history = game.getHistory();
+            if (!history.isEmpty()) {
+                ChessGame.MoveRecord last = history.get(history.size() - 1);
+                handlePuzzleUserMove(last.uci, event);
+            }
+            return;
+        }
+
         updateBannerForMove(event, true);
 
         if (game.isGameOver()) {
@@ -1409,6 +1705,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     @Override
     public void onPromotionRequested(int from, int to) {
+        if (gameMode == MODE_PUZZLE && currentPuzzle != null && currentPuzzleStep < currentPuzzle.solution.size()) {
+            String expected = currentPuzzle.solution.get(currentPuzzleStep);
+            char promo = (expected != null && expected.length() >= 5) ? Character.toUpperCase(expected.charAt(4)) : 'Q';
+            chessBoardView.executePromotionMove(from, to, promo);
+            return;
+        }
         if (alwaysPromoteToQueen || chessBoardView.isAlwaysPromoteToQueen()) {
             chessBoardView.executePromotionMove(from, to, 'Q');
         } else {
@@ -1420,7 +1722,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         chessBoardView.setInputEnabled(false);
         tvTopStatus.setVisibility(View.VISIBLE);
         tvTopStatus.setText("Thinking...");
-        showBanner(R.drawable.ic_robot, R.color.gold_accent,
+        showBanner(R.drawable.ic_computer, R.color.gold_accent,
                 "Computer is thinking (" + engineElo + " Elo)...", R.drawable.bg_banner_thinking);
 
         aiExecutor.execute(() -> {
@@ -1558,10 +1860,22 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 .putInt(KEY_STAT_DRAWS, draws)
                 .apply();
 
+        FirebaseUser activeUser = AuthManager.getInstance().getCurrentUser();
+        if (activeUser != null) {
+            prefs.edit()
+                    .putInt(KEY_STAT_PLAYED + "_" + activeUser.getUid(), played)
+                    .apply();
+        }
+
         refreshStatsUi();
     }
 
     private void showNewGameDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_new_game);
@@ -1634,8 +1948,15 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showResignDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
         if (game == null || game.isGameOver()) {
             Toast.makeText(this, "No active match to resign", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (gameMode == MODE_PUZZLE) {
+            showConfirmExitPuzzleDialog();
             return;
         }
 
@@ -1644,7 +1965,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 ? "Are you sure you want to resign against Computer?"
                 : (game.sideToMove() == ChessGame.Side.WHITE ? "Player 1 (White)" : "Player 2 (Black)") + " will resign.";
 
-        new MaterialAlertDialogBuilder(this)
+        androidx.appcompat.app.AlertDialog resignDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton("Resign", (dialog, which) -> {
@@ -1657,7 +1978,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                     showGameOverDialog();
                 })
                 .setNegativeButton("Cancel", null)
-                .show();
+                .create();
+
+        showCustomDialog(resignDialog);
     }
 
     private void showPromotionDialog(int from, int to) {
@@ -1694,6 +2017,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private void showGameOverDialog() {
         if (isFinishing() || isDestroyed()) return;
         if (game == null || !game.isGameOver()) return;
+        dismissActiveDialog();
 
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -1845,7 +2169,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     @Override
     public void onBackPressed() {
-        if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
+        if (isAnyDialogShowing()) {
+            dismissActiveDialog();
+            return;
+        }
+        if (currentScreen == SCREEN_GAME && gameMode == MODE_PUZZLE) {
+            if (!isPuzzleSolved && !isPuzzleFailed) {
+                showConfirmExitPuzzleDialog();
+            } else {
+                showScreen(SCREEN_PUZZLES_LIST);
+            }
+        } else if (currentScreen == SCREEN_PUZZLES_LIST) {
+            showScreen(SCREEN_HOME);
+        } else if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
             showConfirmExitGameDialog();
         } else if (currentScreen != SCREEN_HOME) {
             showScreen(SCREEN_HOME);
@@ -1856,10 +2192,69 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private void savePrefBoolean(String key, boolean value) {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(key, value).apply();
+        syncCurrentSettingsToCloud();
     }
 
     private void savePrefInt(String key, int value) {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt(key, value).apply();
+        syncCurrentSettingsToCloud();
+    }
+
+    private void syncCurrentSettingsToCloud() {
+        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
+        if (profile != null && profile.isGoogleAccount()) {
+            SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            profile.setSoundEnabled(p.getBoolean(KEY_SOUND, true));
+            profile.setHapticEnabled(p.getBoolean(KEY_HAPTIC, true));
+            profile.setBoardThemeIndex(p.getInt(KEY_THEME, 0));
+            profile.setPieceThemeIndex(p.getInt(KEY_PIECES_THEME, 0));
+            profile.setAnimationsEnabled(p.getBoolean(KEY_ANIMATIONS, true));
+            profile.setHighlightLastMove(p.getBoolean(KEY_HIGHLIGHT_LAST_MOVE, true));
+            profile.setShowLegalMoveDots(p.getBoolean(KEY_SHOW_LEGAL_MOVE_DOTS, true));
+            profile.setShowCoordinates(p.getBoolean(KEY_SHOW_COORDINATES, true));
+            profile.setCheckIndicator(p.getBoolean(KEY_CHECK_INDICATOR, true));
+            profile.setAlwaysPromoteToQueen(p.getBoolean(KEY_ALWAYS_PROMOTE_QUEEN, false));
+            AuthManager.getInstance().saveProfile(profile, null);
+        }
+    }
+
+    private void applySettingsFromProfile(PlayerProfile profile) {
+        if (profile == null || !profile.isGoogleAccount()) return;
+        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        p.edit()
+                .putBoolean(KEY_SOUND, profile.isSoundEnabled())
+                .putBoolean(KEY_HAPTIC, profile.isHapticEnabled())
+                .putInt(KEY_THEME, profile.getBoardThemeIndex())
+                .putInt(KEY_PIECES_THEME, profile.getPieceThemeIndex())
+                .putBoolean(KEY_ANIMATIONS, profile.isAnimationsEnabled())
+                .putBoolean(KEY_HIGHLIGHT_LAST_MOVE, profile.isHighlightLastMove())
+                .putBoolean(KEY_SHOW_LEGAL_MOVE_DOTS, profile.isShowLegalMoveDots())
+                .putBoolean(KEY_SHOW_COORDINATES, profile.isShowCoordinates())
+                .putBoolean(KEY_CHECK_INDICATOR, profile.isCheckIndicator())
+                .putBoolean(KEY_ALWAYS_PROMOTE_QUEEN, profile.isAlwaysPromoteToQueen())
+                .apply();
+
+        soundManager.setEnabled(profile.isSoundEnabled());
+        hapticManager.setEnabled(profile.isHapticEnabled());
+        currentBoardThemeIndex = profile.getBoardThemeIndex();
+        currentPieceThemeIndex = profile.getPieceThemeIndex();
+        highlightLastMove = profile.isHighlightLastMove();
+        showLegalMoveDots = profile.isShowLegalMoveDots();
+        showCoordinates = profile.isShowCoordinates();
+        checkIndicator = profile.isCheckIndicator();
+        alwaysPromoteToQueen = profile.isAlwaysPromoteToQueen();
+
+        if (chessBoardView != null) {
+            chessBoardView.setThemeIndex(currentBoardThemeIndex);
+            chessBoardView.setPieceThemeIndex(currentPieceThemeIndex);
+            chessBoardView.setAnimationsEnabled(profile.isAnimationsEnabled());
+            chessBoardView.setHighlightLastMove(highlightLastMove);
+            chessBoardView.setShowLegalMoveDots(showLegalMoveDots);
+            chessBoardView.setShowCoordinates(showCoordinates);
+            chessBoardView.setShowCheckIndicator(checkIndicator);
+            chessBoardView.setAlwaysPromoteToQueen(alwaysPromoteToQueen);
+        }
+        syncSettingsUi(currentBoardThemeIndex, currentPieceThemeIndex, profile.isAnimationsEnabled(), profile.isSoundEnabled(), profile.isHapticEnabled());
     }
 
     @Override
@@ -1912,6 +2307,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        dismissActiveDialog();
         stopCrownAnimation();
         soundManager.release();
         aiExecutor.shutdownNow();
@@ -2009,8 +2405,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                             showScreen(SCREEN_HOME);
                         }
                         updateProfileUi(profile);
+                        refreshStatsUi();
+                        updatePuzzlesProgressUi();
+                        if (puzzleAdapter != null) {
+                            puzzleAdapter.notifyDataSetChanged();
+                        }
+                        applySettingsFromProfile(profile);
                     } else {
                         updateProfileUi(profile);
+                        refreshStatsUi();
+                        updatePuzzlesProgressUi();
+                        if (puzzleAdapter != null) {
+                            puzzleAdapter.notifyDataSetChanged();
+                        }
                     }
                     if (currentScreen == SCREEN_LEADERBOARD) {
                         loadLeaderboard(false);
@@ -2091,6 +2498,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showProfileDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_profile);
@@ -2471,7 +2883,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             });
         }
 
-        showCustomDialog(dialog);
+        showCustomDialog(dialog, true);
     }
 
     // ==========================================
@@ -2687,6 +3099,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showAiSetupDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_ai_setup);
@@ -2849,6 +3266,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void showLogoutDialog() {
+        if (isFinishing() || isDestroyed()) return;
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_logout);
@@ -2870,6 +3288,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 mainHandler.post(() -> {
                     showScreen(SCREEN_HOME);
                     isLoggingOut = false;
+                    updatePuzzlesProgressUi();
+                    if (puzzleAdapter != null) {
+                        puzzleAdapter.notifyDataSetChanged();
+                    }
+                    refreshStatsUi();
                     Toast.makeText(MainActivity.this, "Switched to Guest Account", Toast.LENGTH_SHORT).show();
                 });
             });
@@ -2880,6 +3303,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private void showConfirmExitGameDialog() {
         if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_confirm_exit_game);
@@ -2920,5 +3347,434 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
 
         showCustomDialog(dialog);
+    }
+
+    // ==========================================
+    // CHESS PUZZLES SYSTEM (100 CURATED LEVELS)
+    // ==========================================
+
+    public void startPuzzle(Puzzle puzzle) {
+        if (puzzle == null) return;
+        this.currentPuzzle = puzzle;
+        this.currentPuzzleStep = 0;
+        this.puzzlePlayerMovesCount = 0;
+        this.isPuzzleDeviated = false;
+        this.isPuzzleFailed = false;
+        this.isPuzzleSolved = false;
+        this.gameMode = MODE_PUZZLE;
+        this.humanSide = puzzle.toMove;
+        this.isMatchOutcomeRecorded = true;
+        this.isScoreSyncedForMatch = true;
+
+        boolean loaded = game.loadFen(puzzle.fen);
+        if (!loaded) {
+            Toast.makeText(this, "Failed to load puzzle position", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        chessBoardView.setGame(game);
+        chessBoardView.setTwoPlayerMode(false);
+        chessBoardView.setFlipped(puzzle.toMove == ChessGame.Side.BLACK);
+        chessBoardView.clearSelection();
+        chessBoardView.setInputEnabled(true);
+
+        updateUi();
+        showScreen(SCREEN_GAME);
+
+        int totalPlayerMoves = getPuzzleTotalPlayerMoves();
+        String turnText = (puzzle.toMove == ChessGame.Side.WHITE) ? "White" : "Black";
+        String moveCountText = (totalPlayerMoves == 1) ? "1 move" : (totalPlayerMoves + " moves");
+        showBanner(R.drawable.ic_puzzle, R.color.gold_accent,
+                "Puzzle #" + puzzle.id + " • " + turnText + " to play (" + puzzle.theme + " • " + moveCountText + ")",
+                R.drawable.bg_banner_normal);
+    }
+
+    private int getPuzzleTotalPlayerMoves() {
+        if (currentPuzzle == null || currentPuzzle.solution == null || currentPuzzle.solution.isEmpty()) {
+            return 1;
+        }
+        return (currentPuzzle.solution.size() + 1) / 2;
+    }
+
+    public static String computePuzzleMoveCounterString(int totalPlayerMoves, int puzzlePlayerMovesCount, boolean isHumanTurn, boolean isSolved) {
+        int total = Math.max(1, totalPlayerMoves);
+        int current = isSolved
+                ? total
+                : Math.min(Math.max(0, puzzlePlayerMovesCount), total);
+        return current + "/" + total;
+    }
+
+    public static String computePuzzleMoveCounterString(int totalPlayerMoves, int puzzlePlayerMovesCount) {
+        return computePuzzleMoveCounterString(totalPlayerMoves, puzzlePlayerMovesCount, false, false);
+    }
+
+    public String getPuzzleMoveCounterString() {
+        if (currentPuzzle == null) return "";
+        int totalPlayerMoves = getPuzzleTotalPlayerMoves();
+        return computePuzzleMoveCounterString(totalPlayerMoves, puzzlePlayerMovesCount, false, isPuzzleSolved);
+    }
+
+    private void handlePuzzleUserMove(String playedUci, ChessGame.MoveEvent event) {
+        if (currentPuzzle == null || isPuzzleSolved || isPuzzleFailed) {
+            return;
+        }
+
+        puzzlePlayerMovesCount++;
+        int totalPlayerMoves = getPuzzleTotalPlayerMoves();
+        updateUi();
+
+        // 1. Check if the player is currently following the curated solution
+        if (!isPuzzleDeviated && currentPuzzleStep < currentPuzzle.solution.size()) {
+            String expectedUci = currentPuzzle.solution.get(currentPuzzleStep);
+            if (playedUci.equalsIgnoreCase(expectedUci)) {
+                // Correct move played!
+                currentPuzzleStep++;
+
+                // Check if this correct move completes the entire solution
+                if (currentPuzzleStep >= currentPuzzle.solution.size()) {
+                    onPuzzleSolved();
+                    return;
+                }
+
+                // Opponent counter-move for curated solution
+                chessBoardView.setInputEnabled(false);
+                showBanner(R.drawable.ic_chess, R.color.gold_accent,
+                        "Best move! Opponent is responding (" + PUZZLE_BOT_ELO + " Elo)...", R.drawable.bg_banner_normal);
+
+                mainHandler.postDelayed(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (currentPuzzle == null || isPuzzleSolved || isPuzzleFailed) return;
+                    if (currentPuzzleStep >= currentPuzzle.solution.size()) return;
+
+                    String opponentUci = currentPuzzle.solution.get(currentPuzzleStep);
+                    executePuzzleOpponentMove(opponentUci, true);
+                }, 400);
+                return;
+            } else {
+                // First deviation from the winning solution
+                isPuzzleDeviated = true;
+            }
+        }
+
+        // 2. The player has deviated (or made an incorrect move).
+        // Check if player has exhausted all allotted moves right now:
+        if (puzzlePlayerMovesCount >= totalPlayerMoves) {
+            // All allotted moves finished, but puzzle was not solved via the winning solution.
+            chessBoardView.setInputEnabled(false);
+            vibrate(200);
+            showBanner(R.drawable.ic_alert, R.color.red_accent,
+                    "Move limit reached (" + totalPlayerMoves + "/" + totalPlayerMoves + ")! Opponent countering...", R.drawable.bg_banner_check);
+
+            triggerPuzzleBotCounterMove();
+            return;
+        }
+
+        // 3. Player still has remaining moves (puzzlePlayerMovesCount < totalPlayerMoves)!
+        // DO NOT show popup! Bot counters, then gives turn back to player for next move!
+        chessBoardView.setInputEnabled(false);
+        showBanner(R.drawable.ic_chess, R.color.gold_accent,
+                "Opponent is responding (" + PUZZLE_BOT_ELO + " Elo)...", R.drawable.bg_banner_normal);
+
+        triggerPuzzleBotCounterMove();
+    }
+
+    private void executePuzzleOpponentMove(String opponentUci, boolean fromSolution) {
+        if (opponentUci == null || opponentUci.length() < 4) return;
+
+        int from = ChessGame.parse(opponentUci.substring(0, 2));
+        int to = ChessGame.parse(opponentUci.substring(2, 4));
+
+        chessBoardView.animateAiMove(from, to, () -> {
+            ChessGame.MoveEvent oppEvent = game.tryUciMove(opponentUci);
+            if (oppEvent != null) {
+                soundManager.play(oppEvent);
+                if (hapticManager != null) {
+                    hapticManager.play(oppEvent);
+                }
+            }
+            if (fromSolution) {
+                currentPuzzleStep++;
+            }
+            updateUi();
+
+            if (fromSolution && currentPuzzleStep >= currentPuzzle.solution.size()) {
+                onPuzzleSolved();
+                return;
+            }
+
+            int totalPlayerMoves = getPuzzleTotalPlayerMoves();
+            boolean hasLegalMoves = game.hasLegalMoves(game.sideToMove());
+            if (!hasLegalMoves) {
+                // No legal moves left (checkmated or stalemated)
+                onPuzzleFailed();
+                return;
+            }
+
+            if (puzzlePlayerMovesCount < totalPlayerMoves) {
+                chessBoardView.setInputEnabled(true);
+                int nextPlayerMove = puzzlePlayerMovesCount + 1;
+                showBanner(R.drawable.ic_puzzle, R.color.gold_accent,
+                        "Your turn — find move " + nextPlayerMove + " of " + totalPlayerMoves + "!", R.drawable.bg_banner_normal);
+            } else {
+                onPuzzleFailed();
+            }
+        });
+    }
+
+    private void triggerPuzzleBotCounterMove() {
+        aiExecutor.execute(() -> {
+            String botMoveUci = ChessEngine.computeBestMove(game, PUZZLE_BOT_ELO);
+            if (botMoveUci == null) {
+                List<ChessGame.Move> legalMoves = game.legal(game.sideToMove());
+                if (!legalMoves.isEmpty()) {
+                    botMoveUci = legalMoves.get(0).uci();
+                }
+            }
+            final String finalBotUci = botMoveUci;
+
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (currentPuzzle == null || isPuzzleSolved || isPuzzleFailed) return;
+
+                if (finalBotUci != null && finalBotUci.length() >= 4) {
+                    executePuzzleOpponentMove(finalBotUci, false);
+                } else {
+                    updateUi();
+                    int totalPlayerMoves = getPuzzleTotalPlayerMoves();
+                    boolean hasLegalMoves = game.hasLegalMoves(game.sideToMove());
+                    if (!hasLegalMoves || puzzlePlayerMovesCount >= totalPlayerMoves) {
+                        onPuzzleFailed();
+                    } else {
+                        chessBoardView.setInputEnabled(true);
+                    }
+                }
+            });
+        });
+    }
+
+    private void onPuzzleSolved() {
+        isPuzzleSolved = true;
+        updateUi();
+        soundManager.play(ChessGame.MoveEvent.CHECKMATE);
+        vibrate(200);
+        PuzzleManager.markLevelCompleted(this, currentPuzzle.id);
+        chessBoardView.setInputEnabled(false);
+        showBanner(R.drawable.ic_trophy, R.color.gold_accent,
+                "Puzzle Solved! Excellent tactic!", R.drawable.bg_banner_victory);
+        updatePuzzlesProgressUi();
+        if (puzzleAdapter != null) {
+            puzzleAdapter.notifyDataSetChanged();
+        }
+
+        mainHandler.postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                showPuzzleSolvedDialog(currentPuzzle);
+            }
+        }, 600);
+    }
+
+    private void onPuzzleFailed() {
+        isPuzzleFailed = true;
+        updateUi();
+        soundManager.play(ChessGame.MoveEvent.DRAW);
+        vibrate(250);
+        chessBoardView.setInputEnabled(false);
+        showBanner(R.drawable.ic_alert, R.color.red_accent,
+                "Puzzle Failed! You lost this puzzle.", R.drawable.bg_banner_check);
+
+        mainHandler.postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                showPuzzleFailedDialog(currentPuzzle);
+            }
+        }, 700);
+    }
+
+    private void showPuzzleFailedDialog(Puzzle failedPuzzle) {
+        if (isFinishing() || isDestroyed() || failedPuzzle == null) return;
+        dismissActiveDialog();
+
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_puzzle_failed);
+        dialog.setCanceledOnTouchOutside(false);
+
+        TextView tvSubtitle = dialog.findViewById(R.id.tvPuzzleFailedSubtitle);
+        TextView tvDesc = dialog.findViewById(R.id.tvPuzzleFailedDesc);
+        MaterialButton btnRetry = dialog.findViewById(R.id.btnPuzzleRetry);
+        MaterialButton btnHome = dialog.findViewById(R.id.btnPuzzleHome);
+        MaterialButton btnAllLevels = dialog.findViewById(R.id.btnPuzzleAllLevelsFailed);
+
+        if (tvSubtitle != null) {
+            tvSubtitle.setText("Level " + failedPuzzle.id + " • " + failedPuzzle.theme);
+        }
+        if (tvDesc != null) {
+            int total = getPuzzleTotalPlayerMoves();
+            if (isPuzzleDeviated) {
+                tvDesc.setText("All " + total + " moves completed. The puzzle was not solved.");
+            } else {
+                tvDesc.setText("Incorrect move. Opponent Bot (" + PUZZLE_BOT_ELO + " Elo) countered decisively.");
+            }
+        }
+
+        if (btnRetry != null) {
+            btnRetry.setOnClickListener(v -> {
+                dialog.dismiss();
+                startPuzzle(failedPuzzle);
+            });
+        }
+
+        if (btnHome != null) {
+            btnHome.setOnClickListener(v -> {
+                dialog.dismiss();
+                showScreen(SCREEN_HOME);
+            });
+        }
+
+        if (btnAllLevels != null) {
+            btnAllLevels.setOnClickListener(v -> {
+                dialog.dismiss();
+                showScreen(SCREEN_PUZZLES_LIST);
+            });
+        }
+
+        showCustomDialog(dialog);
+    }
+
+    private void showPuzzleSolvedDialog(Puzzle solvedPuzzle) {
+        if (isFinishing() || isDestroyed() || solvedPuzzle == null) return;
+        dismissActiveDialog();
+
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_puzzle_solved);
+        dialog.setCanceledOnTouchOutside(false);
+
+        TextView tvSubtitle = dialog.findViewById(R.id.tvPuzzleSolvedSubtitle);
+        TextView tvNextUnlock = dialog.findViewById(R.id.tvPuzzleNextUnlock);
+        MaterialButton btnNext = dialog.findViewById(R.id.btnPuzzleNext);
+        MaterialButton btnReplay = dialog.findViewById(R.id.btnPuzzleReplay);
+        MaterialButton btnAllLevels = dialog.findViewById(R.id.btnPuzzleAllLevels);
+
+        if (tvSubtitle != null) {
+            tvSubtitle.setText("Level " + solvedPuzzle.id + " Completed • " + solvedPuzzle.theme);
+        }
+
+        int nextId = solvedPuzzle.id + 1;
+        Puzzle nextPuzzle = PuzzleManager.getPuzzleById(this, nextId);
+        if (nextPuzzle != null) {
+            if (tvNextUnlock != null) {
+                tvNextUnlock.setText("Level " + nextId + " Unlocked! Keep going!");
+                tvNextUnlock.setVisibility(View.VISIBLE);
+            }
+            if (btnNext != null) {
+                btnNext.setText("Next Puzzle (Level " + nextId + ")");
+                btnNext.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    startPuzzle(nextPuzzle);
+                });
+            }
+        } else {
+            if (tvNextUnlock != null) {
+                tvNextUnlock.setText("🎉 Congratulations! You solved all 100 puzzles!");
+                tvNextUnlock.setVisibility(View.VISIBLE);
+            }
+            if (btnNext != null) {
+                btnNext.setText("All Levels");
+                btnNext.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    showScreen(SCREEN_PUZZLES_LIST);
+                });
+            }
+        }
+
+        if (btnReplay != null) {
+            btnReplay.setOnClickListener(v -> {
+                dialog.dismiss();
+                startPuzzle(solvedPuzzle);
+            });
+        }
+
+        if (btnAllLevels != null) {
+            btnAllLevels.setOnClickListener(v -> {
+                dialog.dismiss();
+                showScreen(SCREEN_PUZZLES_LIST);
+            });
+        }
+
+        showCustomDialog(dialog);
+    }
+
+    private void showConfirmExitPuzzleDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        if (isAnyDialogShowing()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDialogLaunchTime < DIALOG_DEBOUNCE_MS) return;
+
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_confirm_exit_puzzle);
+        dialog.setCanceledOnTouchOutside(true);
+
+        TextView tvSubtitle = dialog.findViewById(R.id.tvExitPuzzleSubtitle);
+        MaterialButton btnExit = dialog.findViewById(R.id.btnExitPuzzle);
+        MaterialButton btnStay = dialog.findViewById(R.id.btnStayPuzzle);
+
+        if (tvSubtitle != null && currentPuzzle != null) {
+            tvSubtitle.setText("Level " + currentPuzzle.id + " • " + currentPuzzle.theme);
+        }
+
+        if (btnStay != null) {
+            btnStay.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        if (btnExit != null) {
+            btnExit.setOnClickListener(v -> {
+                dialog.dismiss();
+                showScreen(SCREEN_PUZZLES_LIST);
+            });
+        }
+
+        showCustomDialog(dialog);
+    }
+
+    private void updatePuzzlesProgressUi() {
+        int solvedCount = PuzzleManager.getCompletedCount(this);
+        int totalCount = PuzzleManager.getTotalCount();
+        if (tvPuzzlesSolvedCount != null) {
+            tvPuzzlesSolvedCount.setText(solvedCount + " / " + totalCount + " Solved");
+        }
+        if (pbPuzzlesProgress != null) {
+            pbPuzzlesProgress.setMax(totalCount);
+            pbPuzzlesProgress.setProgress(solvedCount);
+        }
+        if (tvHomePuzzlesSubtitle != null) {
+            if (solvedCount == 0) {
+                tvHomePuzzlesSubtitle.setText("100 Curated Tactics • Beginner to Expert");
+            } else if (solvedCount >= totalCount) {
+                tvHomePuzzlesSubtitle.setText("All 100 Solved! • Master of Tactics");
+            } else {
+                tvHomePuzzlesSubtitle.setText(solvedCount + " / " + totalCount + " Solved • Level " + (solvedCount + 1));
+            }
+        }
+    }
+
+    private void updatePuzzleFilter(String filter, MaterialButton selectedBtn) {
+        if (puzzleAdapter != null) {
+            puzzleAdapter.setFilter(filter);
+        }
+        MaterialButton[] buttons = new MaterialButton[]{btnFilterAll, btnFilterBeginner, btnFilterIntermediate, btnFilterAdvanced};
+        for (MaterialButton btn : buttons) {
+            if (btn == null) continue;
+            if (btn == selectedBtn) {
+                btn.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.gold_accent)));
+                btn.setTextColor(ContextCompat.getColor(this, R.color.bg_dark));
+                btn.setStrokeWidth(0);
+            } else {
+                btn.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_card)));
+                btn.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+                btn.setStrokeColor(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_card_border)));
+                btn.setStrokeWidth((int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1, getResources().getDisplayMetrics()));
+            }
+        }
     }
 }
