@@ -18,8 +18,6 @@ import android.view.ViewConfiguration;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 
-import androidx.core.content.ContextCompat;
-
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -57,7 +55,6 @@ public final class ChessBoardView extends View {
     private final Paint pPiece = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pPieceStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pHighlight = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pDot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pArrow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -68,6 +65,7 @@ public final class ChessBoardView extends View {
     private int touchStart = -1;
     private Set<Integer> targets = Collections.emptySet();
     private boolean wasSelectedBeforeDown = false;
+    private int targetTouchDownSquare = -1;
 
     // ड्रैग एंड ड्रॉप स्थिति प्रबंधन (Piece Drag & Drop State Management)
     private boolean isDragging = false;
@@ -97,6 +95,14 @@ public final class ChessBoardView extends View {
     private float customStartY = 0f;
 
     private boolean isFlipped = false;
+    private boolean isTwoPlayerMode = false;
+    private boolean automaticPieceOrientationEnabled = false;
+    private boolean automaticBlackToMove = false;
+    private boolean automaticTurnInitialized = false;
+    private boolean isPieceRotationAnimating = false;
+    private float turnPieceRotationDegrees = 0f;
+    private float pieceRotationTargetDegrees = 0f;
+    private ValueAnimator pieceRotationAnimator;
     private boolean inputEnabled = true;
     private int themeIndex = 0; // 0 to 7
     private int pieceThemeIndex = 0; // 0 to 4
@@ -120,18 +126,16 @@ public final class ChessBoardView extends View {
     private float animFraction = 1.0f;
     private ValueAnimator moveAnimator;
 
-    // बोर्ड बाउंस एनीमेशन स्थिरांक (Board Bounce Animation Constants)
-    public static final float BOUNCE_DISPLACEMENT_DP = 2.5f; // 2–3 dp सूक्ष्म विस्थापन
-    public static final long BOUNCE_DURATION_MS = 130L; // 100–150 ms अवधि
+    // बोर्ड इनवर्ड प्रेस एनीमेशन स्थिरांक (Normal Move: Inward Press -> Normal Position)
+    public static final long PRESS_DURATION_MS = 95L; // 90–100 ms अवधि
+    public static final float PRESS_MIN_SCALE = 0.988f; // ~1.2% सूक्ष्म इनवर्ड कम्प्रेशन
 
-    // बोर्ड बाउंस एनीमेशन (Board Bounce Animation State)
-    private ValueAnimator bounceAnimator;
+    // बोर्ड प्रभाव स्थिति (Board Effects State: Scaling Offset)
+    private float boardScale = 1.0f;
+    private ValueAnimator pressAnimator;
 
     // हैप्टिक फीडबैक प्रबंधक संदर्भ (Haptic Feedback Manager Reference)
     private HapticManager hapticManager;
-
-    // Realistic Capture Shatter / Smash Effect
-    private final CaptureShatterEffect captureShatterEffect = new CaptureShatterEffect();
 
     // Board theme colors (Light, Dark, Border)
     public static final int[][] THEMES = {
@@ -191,7 +195,6 @@ public final class ChessBoardView extends View {
             touchSlop = 16f;
         }
 
-        captureShatterEffect.setOnInvalidateListener(this::invalidate);
         loadPieceDrawables();
     }
 
@@ -214,17 +217,16 @@ public final class ChessBoardView extends View {
      */
     public void setGame(ChessGame game) {
         this.game = game;
+        cancelPieceRotation();
+        turnPieceRotationDegrees = 0f;
+        automaticTurnInitialized = false;
         if (moveAnimator != null && moveAnimator.isRunning()) {
             moveAnimator.cancel();
         }
         if (snapBackAnimator != null && snapBackAnimator.isRunning()) {
             snapBackAnimator.cancel();
         }
-        if (bounceAnimator != null && bounceAnimator.isRunning()) {
-            bounceAnimator.cancel();
-        }
-        setTranslationY(0f);
-        captureShatterEffect.cancel();
+        cancelBoardEffects();
         isAnimating = false;
         isDragging = false;
         isSnappingBack = false;
@@ -261,6 +263,7 @@ public final class ChessBoardView extends View {
                 draggedPiece = ChessGame.EMPTY;
                 hoveredSquare = -1;
             }
+            targetTouchDownSquare = -1;
             clearSelection();
         }
     }
@@ -278,6 +281,121 @@ public final class ChessBoardView extends View {
      */
     public boolean isFlipped() {
         return isFlipped;
+    }
+
+    /**
+     * 2-प्लेयर मैच मोड सेट करता है, जिससे प्लेयर 2 के सभी मोहरे विपरीत दिशा (180°) में उन्मुख होते हैं।
+     */
+    public void setTwoPlayerMode(boolean twoPlayerMode) {
+        if (this.isTwoPlayerMode != twoPlayerMode) {
+            this.isTwoPlayerMode = twoPlayerMode;
+            if (!twoPlayerMode) {
+                cancelPieceRotation();
+                turnPieceRotationDegrees = 0f;
+                automaticPieceOrientationEnabled = false;
+                automaticTurnInitialized = false;
+            }
+            invalidate();
+        }
+    }
+
+    /**
+     * केवल मोहरों को वर्तमान खिलाड़ी की दिशा में घुमाता है; बोर्ड और coordinates स्थिर रहते हैं।
+     */
+    public void setAutomaticPieceOrientation(boolean enabled, boolean blackToMove, boolean animate) {
+        enabled = enabled && isTwoPlayerMode;
+        if (!enabled) {
+            cancelPieceRotation();
+            turnPieceRotationDegrees = 0f;
+            pieceRotationTargetDegrees = 0f;
+            automaticPieceOrientationEnabled = false;
+            automaticTurnInitialized = false;
+            invalidate();
+            return;
+        }
+
+        float targetDegrees = blackToMove ? 180f : 0f;
+        if (automaticPieceOrientationEnabled && automaticBlackToMove == blackToMove
+                && (isPieceRotationAnimating || turnPieceRotationDegrees == targetDegrees)) {
+            return;
+        }
+
+        boolean animateTurnChange = animate && automaticTurnInitialized;
+        cancelPieceRotation();
+        automaticPieceOrientationEnabled = true;
+        automaticBlackToMove = blackToMove;
+        automaticTurnInitialized = true;
+        pieceRotationTargetDegrees = targetDegrees;
+        if (!animateTurnChange || !animationsEnabled) {
+            turnPieceRotationDegrees = targetDegrees;
+            invalidate();
+            return;
+        }
+
+        clearSelection();
+        isDragging = false;
+        draggedSquare = -1;
+        draggedPiece = ChessGame.EMPTY;
+        hoveredSquare = -1;
+        targetTouchDownSquare = -1;
+        touchStart = -1;
+        isPieceRotationAnimating = true;
+
+        pieceRotationAnimator = ValueAnimator.ofFloat(turnPieceRotationDegrees, targetDegrees);
+        pieceRotationAnimator.setDuration(520L);
+        pieceRotationAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        pieceRotationAnimator.addUpdateListener(animation -> {
+            turnPieceRotationDegrees = (float) animation.getAnimatedValue();
+            invalidate();
+        });
+        pieceRotationAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (!isPieceRotationAnimating) {
+                    return;
+                }
+                turnPieceRotationDegrees = pieceRotationTargetDegrees;
+                isPieceRotationAnimating = false;
+                invalidate();
+            }
+        });
+        pieceRotationAnimator.start();
+    }
+
+    private void cancelPieceRotation() {
+        isPieceRotationAnimating = false;
+        if (pieceRotationAnimator != null && pieceRotationAnimator.isRunning()) {
+            pieceRotationAnimator.cancel();
+        }
+    }
+
+    public boolean isTwoPlayerMode() {
+        return isTwoPlayerMode;
+    }
+
+    /**
+     * निर्धारित करता है कि क्या दिए गए मोहरे को 2-प्लेयर मोड में विपरीत दिशा (180°) में उन्मुख (rotate) करना है।
+     * केवल 2-प्लेयर मोड में प्लेयर 2 (ब्लैक) के सभी मोहरों (Pawns, Knight, Bishop, Rook, Queen, King)
+     * को 180° घुमाया जाता है, जबकि प्लेयर 1 (व्हाइट) के मोहरे सामान्य स्थिति (0°) में रहते हैं।
+     */
+    public static boolean shouldRotatePiece(char piece, boolean isTwoPlayerMode) {
+        return isTwoPlayerMode && piece != ChessGame.EMPTY && !ChessGame.isWhite(piece);
+    }
+
+    /**
+     * Keeps the opposing side's pieces facing the player at the bottom of the board.
+     */
+    public static boolean shouldRotatePiece(char piece, boolean isTwoPlayerMode, boolean isFlipped) {
+        return isTwoPlayerMode && piece != ChessGame.EMPTY
+                && (isFlipped ? ChessGame.isWhite(piece) : !ChessGame.isWhite(piece));
+    }
+
+    public static float getPieceRotationDegrees(char piece, boolean isTwoPlayerMode,
+                                                boolean blackToMove) {
+        if (piece == ChessGame.EMPTY) {
+            return 0f;
+        }
+        return isTwoPlayerMode && blackToMove ? 180f : 0f;
     }
 
     /**
@@ -436,6 +554,7 @@ public final class ChessBoardView extends View {
             draggedPiece = ChessGame.EMPTY;
             hoveredSquare = -1;
         }
+        targetTouchDownSquare = -1;
         selected = -1;
         touchStart = -1;
         targets = Collections.emptySet();
@@ -466,6 +585,13 @@ public final class ChessBoardView extends View {
         left = (getWidth() - side) / 2f;
         top = (getHeight() - side) / 2f;
 
+        float boardCenterX = left + side / 2f;
+        float boardCenterY = top + side / 2f;
+
+        canvas.save();
+        if (boardScale != 1.0f) {
+            canvas.scale(boardScale, boardScale, boardCenterX, boardCenterY);
+        }
         int[] colors = THEMES[themeIndex];
         int colLight = colors[0];
         int colDark = colors[1];
@@ -483,42 +609,27 @@ public final class ChessBoardView extends View {
             int lastFrom = game.getLastMoveFrom();
             int lastTo = game.getLastMoveTo();
 
-            // Amber gold highlight
+            // Amber gold highlight (Fill only, no border/outline)
             pHighlight.setColor(Color.argb(90, 245, 158, 11));
             drawSquareHighlight(canvas, lastFrom, pHighlight);
 
             pHighlight.setColor(Color.argb(130, 245, 158, 11));
             drawSquareHighlight(canvas, lastTo, pHighlight);
-
-            pStroke.setColor(Color.rgb(245, 158, 11));
-            pStroke.setStyle(Paint.Style.STROKE);
-            pStroke.setStrokeWidth(sqSize * 0.05f);
-            drawSquareHighlight(canvas, lastTo, pStroke);
         }
 
-        // 3. Highlight Checked King (Crimson Radiant Alert)
+        // 3. Highlight Checked King (Crimson Radiant Alert - Fill only, no border/outline)
         if (showCheckIndicator) {
             int checkedKing = game.getKingSquareInCheck();
             if (checkedKing >= 0) {
                 pHighlight.setColor(Color.argb(190, 220, 38, 38));
                 drawSquareHighlight(canvas, checkedKing, pHighlight);
-
-                pStroke.setColor(Color.rgb(254, 202, 202));
-                pStroke.setStyle(Paint.Style.STROKE);
-                pStroke.setStrokeWidth(sqSize * 0.08f);
-                drawSquareHighlight(canvas, checkedKing, pStroke);
             }
         }
 
-        // 4. Highlight Selected Square (Vibrant Gold Border & Fill)
+        // 4. Highlight Selected Square (Fill Highlight only, no border/outline)
         if (selected >= 0) {
             pHighlight.setColor(Color.argb(110, 250, 204, 21));
             drawSquareHighlight(canvas, selected, pHighlight);
-
-            pStroke.setColor(Color.rgb(234, 179, 8));
-            pStroke.setStyle(Paint.Style.STROKE);
-            pStroke.setStrokeWidth(sqSize * 0.07f);
-            drawSquareHighlight(canvas, selected, pStroke);
         }
 
         // 5. Draw Directional Arrow (when not in middle of animation)
@@ -552,15 +663,10 @@ public final class ChessBoardView extends View {
             }
         }
 
-        // 6.5. ड्रैग के दौरान होवर किए गए कानूनी लक्ष्य वर्ग का हाइलाइट (Soft Emerald Wash)
-        if (isDragging && hoveredSquare >= 0 && hoveredSquare != draggedSquare && targets.contains(hoveredSquare)) {
+        // 6.5. ड्रैग या होल्ड के दौरान कानूनी लक्ष्य वर्ग का हाइलाइट (Soft Emerald Wash - Fill only, no border/outline)
+        if ((isDragging || targetTouchDownSquare >= 0) && hoveredSquare >= 0 && hoveredSquare != draggedSquare && targets.contains(hoveredSquare)) {
             pHighlight.setColor(Color.argb(80, 34, 197, 94));
             drawSquareHighlight(canvas, hoveredSquare, pHighlight);
-
-            pStroke.setColor(Color.rgb(34, 197, 94));
-            pStroke.setStyle(Paint.Style.STROKE);
-            pStroke.setStrokeWidth(sqSize * 0.06f);
-            drawSquareHighlight(canvas, hoveredSquare, pStroke);
         }
 
         // 7. Draw Coordinate Labels
@@ -601,9 +707,6 @@ public final class ChessBoardView extends View {
             char piece = game.pieceAt(sq);
             if (piece == ChessGame.EMPTY) continue;
 
-            // If this piece is currently shattering into fragments, skip drawing it stationary
-            if (captureShatterEffect.shouldHideStationaryPiece(sq, piece)) continue;
-
             float cx = getSquareCenterX(sq);
             float cy = getSquareCenterY(sq);
 
@@ -636,14 +739,24 @@ public final class ChessBoardView extends View {
             drawPiece(canvas, snapBackPiece, curX, curY, pieceSize);
         }
 
-        // 10. Draw Realistic Capture Shatter Effect (shards flying in attack momentum direction)
-        captureShatterEffect.draw(canvas, left, top, sqSize);
+        canvas.restore();
     }
 
     /**
      * कैनवास पर दिए गए आकार और केंद्र बिंदु पर मोहरा चित्रित करता है।
      */
     private void drawPiece(Canvas canvas, char piece, float cx, float cy, float size) {
+        float rotationDegrees;
+        if (automaticPieceOrientationEnabled) {
+            rotationDegrees = turnPieceRotationDegrees;
+        } else {
+            rotationDegrees = shouldRotatePiece(piece, isTwoPlayerMode, isFlipped) ? 180f : 0f;
+        }
+        if (rotationDegrees != 0f) {
+            canvas.save();
+            canvas.rotate(rotationDegrees, cx, cy);
+        }
+
         Drawable d = pieceDrawables.get(piece);
         if (d != null) {
             float half = size / 2f;
@@ -651,6 +764,10 @@ public final class ChessBoardView extends View {
             d.draw(canvas);
         } else {
             drawPieceGlyph(canvas, piece, cx, cy);
+        }
+
+        if (rotationDegrees != 0f) {
+            canvas.restore();
         }
     }
 
@@ -760,7 +877,7 @@ public final class ChessBoardView extends View {
      */
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (!inputEnabled || isAnimating || isSnappingBack || game == null || game.isGameOver()) {
+        if (!inputEnabled || isPieceRotationAnimating || isAnimating || isSnappingBack || isBoardEffectRunning() || game == null || game.isGameOver()) {
             return true;
         }
 
@@ -773,7 +890,18 @@ public final class ChessBoardView extends View {
                 touchDownY = e.getY();
                 int sq = squareAt(touchDownX, touchDownY);
 
-                if (sq >= 0 && game.isCurrentPlayerPiece(sq)) {
+                if (selected >= 0 && sq >= 0 && targets.contains(sq)) {
+                    // पहले से चयनित मोहरे के लिए कानूनी लक्ष्य (Move Dot) पर टच:
+                    // तुरंत मूव नहीं होना चाहिए! टच रिलीज होने तक प्रतीक्षा करें।
+                    targetTouchDownSquare = sq;
+                    touchStart = -1;
+                    draggedSquare = -1;
+                    draggedPiece = ChessGame.EMPTY;
+                    isDragging = false;
+                    hoveredSquare = sq;
+                    invalidate();
+                } else if (sq >= 0 && game.isCurrentPlayerPiece(sq)) {
+                    targetTouchDownSquare = -1;
                     touchStart = sq;
                     draggedSquare = sq;
                     draggedPiece = game.pieceAt(sq);
@@ -794,27 +922,29 @@ public final class ChessBoardView extends View {
                         targets = new HashSet<>(game.legalTargetsFrom(sq));
                     }
                     invalidate();
-                } else if (sq >= 0 && selected >= 0 && targets.contains(sq)) {
-                    // पहले से चयनित मोहरे के लिए लक्ष्य वर्ग पर सीधा टैप (Click-to-Move)
-                    int from = selected;
-                    touchStart = -1;
-                    draggedSquare = -1;
-                    draggedPiece = ChessGame.EMPTY;
-                    isDragging = false;
-                    attemptMove(from, sq);
                 } else {
                     // बोर्ड से बाहर या अमान्य वर्ग पर क्लिक — चयन साफ़ करें
+                    targetTouchDownSquare = -1;
                     touchStart = -1;
                     draggedSquare = -1;
                     draggedPiece = ChessGame.EMPTY;
                     isDragging = false;
+                    hoveredSquare = -1;
                     clearSelection();
                 }
                 return true;
             }
 
             case MotionEvent.ACTION_MOVE: {
-                if (draggedSquare >= 0 && draggedPiece != ChessGame.EMPTY) {
+                if (targetTouchDownSquare >= 0) {
+                    // प्लेयर लीगल मूव डॉट पर टच करके होल्ड/मूव कर रहा है।
+                    // किसी भी परिस्थिति में होल्ड या ड्रैग से चाल कमिट नहीं होनी चाहिए!
+                    int currSq = squareAt(e.getX(), e.getY());
+                    if (currSq != hoveredSquare) {
+                        hoveredSquare = currSq;
+                        invalidate();
+                    }
+                } else if (draggedSquare >= 0 && draggedPiece != ChessGame.EMPTY) {
                     float dx = e.getX() - touchDownX;
                     float dy = e.getY() - touchDownY;
                     float dist = (float) Math.hypot(dx, dy);
@@ -826,7 +956,7 @@ public final class ChessBoardView extends View {
                     if (isDragging) {
                         dragX = clampPieceX(e.getX(), draggedSize);
                         dragY = clampPieceY(e.getY(), draggedSize);
-                        hoveredSquare = squareAt(dragX, dragY);
+                        hoveredSquare = squareAt(e.getX(), e.getY());
                         invalidate();
                     }
                 }
@@ -834,14 +964,26 @@ public final class ChessBoardView extends View {
             }
 
             case MotionEvent.ACTION_UP: {
-                if (isDragging && draggedSquare >= 0) {
-                    float cancelMargin = sqSize * 0.45f;
-                    boolean isExplicitCancel = isCancelDrag(e.getX(), e.getY(), left, top, sqSize, cancelMargin);
+                if (targetTouchDownSquare >= 0) {
+                    int releaseSquare = squareAt(e.getX(), e.getY());
+                    int targetSq = targetTouchDownSquare;
+                    targetTouchDownSquare = -1;
+                    hoveredSquare = -1;
 
-                    int destSquare = -1;
-                    if (!isExplicitCancel) {
-                        destSquare = squareAtCoordinates(dragX, dragY, left, top, sqSize, isFlipped);
+                    // केवल उसी Legal Destination Cell पर फिंगर रिलीज होने पर ही चाल निष्पादित करें।
+                    // यदि फिंगर को दूसरे सेल या बोर्ड के बाहर ले जाकर रिलीज किया, तो चाल रद्द करें।
+                    if (releaseSquare >= 0 && releaseSquare == targetSq && selected >= 0 && targets.contains(releaseSquare)) {
+                        int from = selected;
+                        attemptMove(from, releaseSquare);
+                    } else {
+                        // चाल रद्द (Cancel) — बोर्ड स्थिति, टर्न और गेम लॉजिक अपरिवर्तित
+                        invalidate();
                     }
+                    return true;
+                }
+
+                if (isDragging && draggedSquare >= 0) {
+                    int destSquare = squareAt(e.getX(), e.getY());
 
                     if (destSquare >= 0 && destSquare != draggedSquare && targets.contains(destSquare)) {
                         // कानूनी वैध गंतव्य वर्ग पर मोहरा छोड़ा गया — चाल निष्पादित करें
@@ -877,8 +1019,9 @@ public final class ChessBoardView extends View {
                         if (end == touchStart && wasSelectedBeforeDown) {
                             // उसी चयनित मोहरे पर दोबारा टैप करने से चयन हट जाएगा (Deselect)
                             clearSelection();
-                        } else if (end != touchStart) {
-                            handleTap(end);
+                        } else if (end != touchStart && game.isCurrentPlayerPiece(end)) {
+                            // दूसरे अपने मोहरे पर टैप करने से नया मोहरा चयनित होगा
+                            selectPiece(end);
                         }
                     }
                     isDragging = false;
@@ -894,6 +1037,7 @@ public final class ChessBoardView extends View {
                 if (isDragging && draggedSquare >= 0) {
                     startSnapBackAnimation(draggedSquare, draggedPiece, dragX, dragY);
                 }
+                targetTouchDownSquare = -1;
                 isDragging = false;
                 draggedSquare = -1;
                 draggedPiece = ChessGame.EMPTY;
@@ -905,25 +1049,6 @@ public final class ChessBoardView extends View {
         }
 
         return super.onTouchEvent(e);
-    }
-
-    /**
-     * बोर्ड के किसी वर्ग पर साधारण टैप होने पर चयन या चाल को संभालता है।
-     */
-    private void handleTap(int square) {
-        if (selected < 0) {
-            selectPiece(square);
-            return;
-        }
-        if (square == selected) {
-            clearSelection();
-            return;
-        }
-        if (targets.contains(square)) {
-            attemptMove(selected, square);
-            return;
-        }
-        selectPiece(square);
     }
 
     /**
@@ -1024,12 +1149,6 @@ public final class ChessBoardView extends View {
         customStartX = startXCustom;
         customStartY = startYCustom;
 
-        // Detect if this move is a capture
-        char capturedPiece = (game != null) ? game.getCapturedPieceForMove(from, to) : ChessGame.EMPTY;
-        int capturedSq = (game != null) ? game.getCapturedSquareForMove(from, to) : -1;
-        boolean isCapture = (capturedPiece != ChessGame.EMPTY && capturedSq >= 0);
-        boolean[] shatterTriggered = new boolean[]{false};
-
         // ड्रैग रिलीज के बाद सेटलमेंट के लिए तेज़ एनीमेशन (90ms), सामान्य चाल के लिए 240ms
         long duration = fromDrag ? 90L : 240L;
 
@@ -1038,74 +1157,92 @@ public final class ChessBoardView extends View {
         moveAnimator.setInterpolator(new DecelerateInterpolator());
         moveAnimator.addUpdateListener(a -> {
             animFraction = (float) a.getAnimatedValue();
-
-            // When attacker piece collides, trigger shatter animation
-            float triggerThreshold = fromDrag ? 0.30f : 0.65f;
-            if (isCapture && !shatterTriggered[0] && animFraction >= triggerThreshold) {
-                shatterTriggered[0] = true;
-                triggerShatter(from, to, capturedPiece, capturedSq);
-            }
-
             invalidate();
         });
         moveAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                if (isCapture && !shatterTriggered[0]) {
-                    shatterTriggered[0] = true;
-                    triggerShatter(from, to, capturedPiece, capturedSq);
-                }
-
                 isAnimating = false;
                 animFromSq = -1;
                 animToSq = -1;
                 animPiece = ChessGame.EMPTY;
                 hasCustomStartCoords = false;
-                invalidate();
-
-                // कानूनी चाल पूर्ण होने पर बोर्ड पर सूक्ष्म बाउंस एनीमेशन ट्रिगर करें
-                triggerBoardBounce();
 
                 if (onComplete != null) {
                     onComplete.run();
                 }
+                invalidate();
+
+                // बोर्ड अपनी ही जगह पर सूक्ष्म इनवर्ड प्रेस -> सामान्य स्थिति एनीमेशन
+                triggerInwardPress();
             }
         });
         moveAnimator.start();
     }
 
     /**
-     * कानूनी चाल पूर्ण होने पर पूरे चेस बोर्ड को सूक्ष्म (2-3 dp) नीचे ले जाकर
-     * तुरंत मूल स्थिति में लौटाने वाला स्मूथ बाउंस एनीमेशन निष्पादित करता है।
+     * सामान्य चाल पूर्ण होने पर बोर्ड अपनी ही जगह पर रहते हुए बहुत हल्का और तेज़
+     * इनवर्ड प्रेस (Inward Press → Normal Position) एनीमेशन निष्पादित करता है।
+     * बोर्ड के सभी 64 वर्ग और मोहरे एक साथ बोर्ड के हिस्से की तरह यह प्रभाव दिखाते हैं।
      */
-    public void triggerBoardBounce() {
+    public void triggerInwardPress() {
         if (!animationsEnabled) return;
 
-        if (bounceAnimator != null && bounceAnimator.isRunning()) {
-            bounceAnimator.cancel();
-        }
-        setTranslationY(0f);
+        cancelBoardEffects();
 
-        float density = (getResources() != null && getResources().getDisplayMetrics() != null)
-                ? getResources().getDisplayMetrics().density : 2.5f;
-        float bouncePx = Math.max(2f, density * BOUNCE_DISPLACEMENT_DP); // 2.5 dp सूक्ष्म मूवमेंट
-
-        bounceAnimator = ValueAnimator.ofFloat(0f, bouncePx, 0f);
-        bounceAnimator.setDuration(BOUNCE_DURATION_MS); // 130 ms (100–150ms रेंज के भीतर)
-        bounceAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
-        bounceAnimator.addUpdateListener(a -> setTranslationY((float) a.getAnimatedValue()));
-        bounceAnimator.addListener(new AnimatorListenerAdapter() {
+        pressAnimator = ValueAnimator.ofFloat(1.0f, PRESS_MIN_SCALE, 1.0f);
+        pressAnimator.setDuration(PRESS_DURATION_MS);
+        pressAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        pressAnimator.addUpdateListener(a -> {
+            boardScale = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        pressAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                setTranslationY(0f);
+                boardScale = 1.0f;
+                invalidate();
             }
 
             @Override
             public void onAnimationCancel(Animator animation) {
-                setTranslationY(0f);
+                boardScale = 1.0f;
+                invalidate();
             }
         });
-        bounceAnimator.start();
+        pressAnimator.start();
+    }
+
+    /**
+     * बोर्ड के सभी चल रहे इनवर्ड प्रेस एनीमेशन को रद्द करता है तथा स्केल रीसेट करता है।
+     */
+    public void cancelBoardEffects() {
+        if (pressAnimator != null && pressAnimator.isRunning()) {
+            pressAnimator.cancel();
+        }
+        boardScale = 1.0f;
+    }
+
+    /**
+     * जाँचता है कि क्या कोई बोर्ड प्रभाव (इनवर्ड प्रेस) वर्तमान में चल रहा है।
+     */
+    public boolean isBoardEffectRunning() {
+        return (pressAnimator != null && pressAnimator.isRunning());
+    }
+
+    /**
+     * वर्तमान बोर्ड स्केल (इनवर्ड प्रेस प्रभाव के लिए)।
+     */
+    public float getBoardScale() {
+        return boardScale;
+    }
+
+    /**
+     * @deprecated पुराने बाउंस एनीमेशन के स्थान पर अब triggerInwardPress() का उपयोग किया जाता है।
+     */
+    @Deprecated
+    public void triggerBoardBounce() {
+        triggerInwardPress();
     }
 
     /**
@@ -1113,20 +1250,6 @@ public final class ChessBoardView extends View {
      */
     private void animateMove(int from, int to, Runnable onComplete) {
         animateMove(from, to, false, 0f, 0f, onComplete);
-    }
-
-    /**
-     * मोहरा कैप्चर होने पर दिशात्मक शैटर प्रभाव (Shatter Animation) ट्रिगर करता है।
-     */
-    private void triggerShatter(int from, int to, char capturedPiece, int capturedSq) {
-        float startX = getSquareCenterX(from);
-        float startY = getSquareCenterY(from);
-        float targetX = getSquareCenterX(capturedSq);
-        float targetY = getSquareCenterY(capturedSq);
-
-        float pieceSize = sqSize * 0.88f;
-        captureShatterEffect.trigger(getContext(), capturedPiece, pieceThemeIndex,
-                startX, startY, targetX, targetY, capturedSq, pieceSize, sqSize);
     }
 
     /**
@@ -1275,17 +1398,14 @@ public final class ChessBoardView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        cancelPieceRotation();
         if (moveAnimator != null && moveAnimator.isRunning()) {
             moveAnimator.cancel();
         }
         if (snapBackAnimator != null && snapBackAnimator.isRunning()) {
             snapBackAnimator.cancel();
         }
-        if (bounceAnimator != null && bounceAnimator.isRunning()) {
-            bounceAnimator.cancel();
-        }
-        setTranslationY(0f);
-        captureShatterEffect.cancel();
+        cancelBoardEffects();
     }
 
     /**
