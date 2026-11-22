@@ -41,6 +41,23 @@ public class PlayerProfile {
     private int totalDraws;
     private String avatarId;
 
+    // Puzzle progression fields (Cloud Synced)
+    private int unlockedPuzzleLevel;
+    private int completedPuzzleCount;
+    private java.util.List<Integer> solvedPuzzles;
+
+    // Account settings fields (Cloud Synced)
+    private boolean soundEnabled;
+    private boolean hapticEnabled;
+    private int boardThemeIndex;
+    private int pieceThemeIndex;
+    private boolean animationsEnabled;
+    private boolean highlightLastMove;
+    private boolean showLegalMoveDots;
+    private boolean showCoordinates;
+    private boolean checkIndicator;
+    private boolean alwaysPromoteToQueen;
+
     public PlayerProfile() {
         this.uid = "";
         this.displayName = "Guest";
@@ -57,6 +74,19 @@ public class PlayerProfile {
         this.totalWins = 0;
         this.totalLosses = 0;
         this.totalDraws = 0;
+        this.unlockedPuzzleLevel = 1;
+        this.completedPuzzleCount = 0;
+        this.solvedPuzzles = new java.util.ArrayList<>();
+        this.soundEnabled = true;
+        this.hapticEnabled = true;
+        this.boardThemeIndex = 0;
+        this.pieceThemeIndex = 0;
+        this.animationsEnabled = true;
+        this.highlightLastMove = true;
+        this.showLegalMoveDots = true;
+        this.showCoordinates = true;
+        this.checkIndicator = true;
+        this.alwaysPromoteToQueen = false;
     }
 
     public PlayerProfile(String uid, String displayName, String accountType) {
@@ -77,6 +107,19 @@ public class PlayerProfile {
         this.totalWins = 0;
         this.totalLosses = 0;
         this.totalDraws = 0;
+        this.unlockedPuzzleLevel = 1;
+        this.completedPuzzleCount = 0;
+        this.solvedPuzzles = new java.util.ArrayList<>();
+        this.soundEnabled = true;
+        this.hapticEnabled = true;
+        this.boardThemeIndex = 0;
+        this.pieceThemeIndex = 0;
+        this.animationsEnabled = true;
+        this.highlightLastMove = true;
+        this.showLegalMoveDots = true;
+        this.showCoordinates = true;
+        this.checkIndicator = true;
+        this.alwaysPromoteToQueen = false;
     }
 
     /**
@@ -133,6 +176,24 @@ public class PlayerProfile {
         map.put("totalLosses", totalLosses);
         map.put("totalDraws", totalDraws);
         map.put("avatarId", getAvatarId());
+
+        // Puzzle progress
+        map.put("unlockedPuzzleLevel", Math.max(1, Math.min(100, unlockedPuzzleLevel)));
+        map.put("completedPuzzleCount", Math.max(0, Math.min(100, completedPuzzleCount)));
+        map.put("solvedPuzzles", solvedPuzzles != null ? new java.util.ArrayList<>(solvedPuzzles) : new java.util.ArrayList<>());
+
+        // Account settings
+        map.put("soundEnabled", soundEnabled);
+        map.put("hapticEnabled", hapticEnabled);
+        map.put("boardThemeIndex", boardThemeIndex);
+        map.put("pieceThemeIndex", pieceThemeIndex);
+        map.put("animationsEnabled", animationsEnabled);
+        map.put("highlightLastMove", highlightLastMove);
+        map.put("showLegalMoveDots", showLegalMoveDots);
+        map.put("showCoordinates", showCoordinates);
+        map.put("checkIndicator", checkIndicator);
+        map.put("alwaysPromoteToQueen", alwaysPromoteToQueen);
+
         return map;
     }
 
@@ -181,7 +242,58 @@ public class PlayerProfile {
         profile.totalLosses = (int) getLongValue(map.get("totalLosses"), 0L);
         profile.totalDraws = (int) getLongValue(map.get("totalDraws"), 0L);
 
+        // Parse puzzle progression
+        int unlocked = (int) getLongValue(map.get("unlockedPuzzleLevel"), 1L);
+        profile.unlockedPuzzleLevel = Math.max(1, Math.min(100, unlocked));
+        profile.completedPuzzleCount = (int) getLongValue(map.get("completedPuzzleCount"), 0L);
+
+        java.util.List<Integer> solvedList = new java.util.ArrayList<>();
+        Object solvedObj = map.get("solvedPuzzles");
+        if (solvedObj instanceof java.util.List<?>) {
+            for (Object item : (java.util.List<?>) solvedObj) {
+                if (item instanceof Number) {
+                    int lvl = ((Number) item).intValue();
+                    if (lvl >= 1 && lvl <= 100 && !solvedList.contains(lvl)) {
+                        solvedList.add(lvl);
+                    }
+                } else if (item instanceof String) {
+                    try {
+                        int lvl = Integer.parseInt((String) item);
+                        if (lvl >= 1 && lvl <= 100 && !solvedList.contains(lvl)) {
+                            solvedList.add(lvl);
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        }
+        java.util.Collections.sort(solvedList);
+        profile.solvedPuzzles = solvedList;
+        if (solvedList.size() > profile.completedPuzzleCount) {
+            profile.completedPuzzleCount = solvedList.size();
+        }
+
+        // Parse account settings
+        profile.soundEnabled = getBooleanValue(map.get("soundEnabled"), true);
+        profile.hapticEnabled = getBooleanValue(map.get("hapticEnabled"), true);
+        profile.boardThemeIndex = (int) getLongValue(map.get("boardThemeIndex"), 0L);
+        profile.pieceThemeIndex = (int) getLongValue(map.get("pieceThemeIndex"), 0L);
+        profile.animationsEnabled = getBooleanValue(map.get("animationsEnabled"), true);
+        profile.highlightLastMove = getBooleanValue(map.get("highlightLastMove"), true);
+        profile.showLegalMoveDots = getBooleanValue(map.get("showLegalMoveDots"), true);
+        profile.showCoordinates = getBooleanValue(map.get("showCoordinates"), true);
+        profile.checkIndicator = getBooleanValue(map.get("checkIndicator"), true);
+        profile.alwaysPromoteToQueen = getBooleanValue(map.get("alwaysPromoteToQueen"), false);
+
         return profile;
+    }
+
+    private static boolean getBooleanValue(Object obj, boolean defaultValue) {
+        if (obj instanceof Boolean) {
+            return (Boolean) obj;
+        } else if (obj != null) {
+            return Boolean.parseBoolean(String.valueOf(obj));
+        }
+        return defaultValue;
     }
 
     private static long getLongValue(Object obj, long defaultValue) {
@@ -254,4 +366,68 @@ public class PlayerProfile {
     public void setAvatarId(String avatarId) {
         this.avatarId = AvatarManager.sanitizeAvatarId(avatarId);
     }
+
+    // Puzzle progression getters & setters
+    public int getUnlockedPuzzleLevel() {
+        return Math.max(1, Math.min(100, unlockedPuzzleLevel));
+    }
+
+    public void setUnlockedPuzzleLevel(int unlockedPuzzleLevel) {
+        this.unlockedPuzzleLevel = Math.max(1, Math.min(100, unlockedPuzzleLevel));
+    }
+
+    public int getCompletedPuzzleCount() {
+        return Math.max(0, Math.min(100, completedPuzzleCount));
+    }
+
+    public void setCompletedPuzzleCount(int completedPuzzleCount) {
+        this.completedPuzzleCount = Math.max(0, Math.min(100, completedPuzzleCount));
+    }
+
+    public java.util.List<Integer> getSolvedPuzzles() {
+        if (solvedPuzzles == null) {
+            solvedPuzzles = new java.util.ArrayList<>();
+        }
+        return solvedPuzzles;
+    }
+
+    public void setSolvedPuzzles(java.util.List<Integer> solvedPuzzles) {
+        if (solvedPuzzles != null) {
+            this.solvedPuzzles = new java.util.ArrayList<>(solvedPuzzles);
+            java.util.Collections.sort(this.solvedPuzzles);
+        } else {
+            this.solvedPuzzles = new java.util.ArrayList<>();
+        }
+    }
+
+    // Settings getters & setters
+    public boolean isSoundEnabled() { return soundEnabled; }
+    public void setSoundEnabled(boolean soundEnabled) { this.soundEnabled = soundEnabled; }
+
+    public boolean isHapticEnabled() { return hapticEnabled; }
+    public void setHapticEnabled(boolean hapticEnabled) { this.hapticEnabled = hapticEnabled; }
+
+    public int getBoardThemeIndex() { return boardThemeIndex; }
+    public void setBoardThemeIndex(int boardThemeIndex) { this.boardThemeIndex = boardThemeIndex; }
+
+    public int getPieceThemeIndex() { return pieceThemeIndex; }
+    public void setPieceThemeIndex(int pieceThemeIndex) { this.pieceThemeIndex = pieceThemeIndex; }
+
+    public boolean isAnimationsEnabled() { return animationsEnabled; }
+    public void setAnimationsEnabled(boolean animationsEnabled) { this.animationsEnabled = animationsEnabled; }
+
+    public boolean isHighlightLastMove() { return highlightLastMove; }
+    public void setHighlightLastMove(boolean highlightLastMove) { this.highlightLastMove = highlightLastMove; }
+
+    public boolean isShowLegalMoveDots() { return showLegalMoveDots; }
+    public void setShowLegalMoveDots(boolean showLegalMoveDots) { this.showLegalMoveDots = showLegalMoveDots; }
+
+    public boolean isShowCoordinates() { return showCoordinates; }
+    public void setShowCoordinates(boolean showCoordinates) { this.showCoordinates = showCoordinates; }
+
+    public boolean isCheckIndicator() { return checkIndicator; }
+    public void setCheckIndicator(boolean checkIndicator) { this.checkIndicator = checkIndicator; }
+
+    public boolean isAlwaysPromoteToQueen() { return alwaysPromoteToQueen; }
+    public void setAlwaysPromoteToQueen(boolean alwaysPromoteToQueen) { this.alwaysPromoteToQueen = alwaysPromoteToQueen; }
 }

@@ -22,6 +22,22 @@
           }
         },
         {
+          "client_id": "1063255847337-b6vkoib404vmg9l986pk0m69phccvegr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ruplebs.chass.io",
+            "certificate_hash": "64224273f1a0800438ad2b0242d003e42542dff0"
+          }
+        },
+        {
+          "client_id": "1063255847337-c5smor1f7483hd48atuuj01um3t9tpk8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ruplebs.chass.io",
+            "certificate_hash": "0202e64367a02dd31920bed3cb18c2071e15379b"
+          }
+        },
+        {
           "client_id": "1063255847337-9n3mq7umvaj7lhal7ql9mo602edrfn12.apps.googleusercontent.com",
           "client_type": 3
         }

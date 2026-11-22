@@ -335,6 +335,8 @@ public class AuthManager {
             mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                     .putString("player_numeric_uid_" + user.getUid(), permanentUid)
                     .apply();
+            // Sync puzzle progression to upgraded profile
+            PuzzleManager.syncWithCloud(mAppContext, user.getUid(), mCurrentProfile);
         }
 
         saveProfile(mCurrentProfile, new ProfileCallback() {
@@ -402,6 +404,11 @@ public class AuthManager {
                     saveProfile(profile, null);
                 }
 
+                // Restore/sync puzzle progress with Cloud
+                if (mAppContext != null) {
+                    PuzzleManager.syncWithCloud(mAppContext, user.getUid(), profile);
+                }
+
                 // Synchronize with local cache: check if offline games were played
                 if (mAppContext != null) {
                     SharedPreferences p = mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -414,7 +421,7 @@ public class AuthManager {
                     int serverGames = profile.getTotalWins() + profile.getTotalLosses() + profile.getTotalDraws();
 
                     if (localGames > serverGames && localScore >= 0L) {
-                        // Offline games were played locally: sync local rating to Firestore
+                        // Offline games were played locally: sync local rating & stats to Firestore
                         profile.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, localScore)));
                         if (localWins >= 0) profile.setTotalWins(localWins);
                         if (localLosses >= 0) profile.setTotalLosses(localLosses);
@@ -422,14 +429,35 @@ public class AuthManager {
                         profile.setUpdatedAt(System.currentTimeMillis());
                         saveProfile(profile, null);
                     } else {
-                        // Server is up to date: store server score in local cache
+                        // Server is up to date: store server score & stats in local cache
                         p.edit()
                                 .putLong("player_elo_rating_" + user.getUid(), profile.getCurrentSeasonScore())
                                 .putInt("stat_wins_" + user.getUid(), profile.getTotalWins())
                                 .putInt("stat_losses_" + user.getUid(), profile.getTotalLosses())
                                 .putInt("stat_draws_" + user.getUid(), profile.getTotalDraws())
+                                .putInt("stat_played_" + user.getUid(), profile.getTotalWins() + profile.getTotalLosses() + profile.getTotalDraws())
                                 .apply();
                     }
+
+                    // Restore user profile & account settings to local cache
+                    p.edit()
+                            .putBoolean("profile_completed_" + user.getUid(), profile.isProfileCompleted())
+                            .putString("player_numeric_uid_" + user.getUid(), profile.getPlayerUid())
+                            .putString("player_name_" + user.getUid(), profile.getDisplayName())
+                            .putString("player_country_" + user.getUid(), profile.getCountry())
+                            .putString("player_level_" + user.getUid(), profile.getChessLevel())
+                            .putString("player_avatar_" + user.getUid(), profile.getAvatarId())
+                            .putBoolean("sound_enabled", profile.isSoundEnabled())
+                            .putBoolean("haptic_enabled", profile.isHapticEnabled())
+                            .putInt("board_theme", profile.getBoardThemeIndex())
+                            .putInt("pieces_theme", profile.getPieceThemeIndex())
+                            .putBoolean("animations_enabled", profile.isAnimationsEnabled())
+                            .putBoolean("highlight_last_move", profile.isHighlightLastMove())
+                            .putBoolean("show_legal_move_dots", profile.isShowLegalMoveDots())
+                            .putBoolean("show_coordinates", profile.isShowCoordinates())
+                            .putBoolean("check_indicator", profile.isCheckIndicator())
+                            .putBoolean("always_promote_queen", profile.isAlwaysPromoteToQueen())
+                            .apply();
                 }
 
                 profile.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, profile.getCurrentSeasonScore())));
@@ -445,9 +473,25 @@ public class AuthManager {
                 newProfile.setCurrentSeasonScore(PlayerProfile.DEFAULT_RATING);
 
                 if (mAppContext != null) {
-                    mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    SharedPreferences p = mAppContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    newProfile.setSoundEnabled(p.getBoolean("sound_enabled", true));
+                    newProfile.setHapticEnabled(p.getBoolean("haptic_enabled", true));
+                    newProfile.setBoardThemeIndex(p.getInt("board_theme", 0));
+                    newProfile.setPieceThemeIndex(p.getInt("pieces_theme", 0));
+                    newProfile.setAnimationsEnabled(p.getBoolean("animations_enabled", true));
+                    newProfile.setHighlightLastMove(p.getBoolean("highlight_last_move", true));
+                    newProfile.setShowLegalMoveDots(p.getBoolean("show_legal_move_dots", true));
+                    newProfile.setShowCoordinates(p.getBoolean("show_coordinates", true));
+                    newProfile.setCheckIndicator(p.getBoolean("check_indicator", true));
+                    newProfile.setAlwaysPromoteToQueen(p.getBoolean("always_promote_queen", false));
+
+                    p.edit()
                             .putLong("player_elo_rating_" + user.getUid(), PlayerProfile.DEFAULT_RATING)
+                            .putString("player_numeric_uid_" + user.getUid(), newProfile.getPlayerUid())
                             .apply();
+
+                    // Sync any existing local puzzle progress to newly created Google account profile
+                    PuzzleManager.syncWithCloud(mAppContext, user.getUid(), newProfile);
                 }
 
                 saveProfile(newProfile, callback);

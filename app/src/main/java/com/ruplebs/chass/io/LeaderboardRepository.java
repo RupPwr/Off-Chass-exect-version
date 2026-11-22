@@ -4,8 +4,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 
-import androidx.annotation.NonNull;
-
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -43,7 +41,6 @@ public class LeaderboardRepository {
     public static final long MIN_ELO = 0L;
     public static final long MAX_ELO = 2100L;
     public static final long DEFAULT_ELO = 250L;
-    public static final int K_FACTOR = 32;
 
     public interface LeaderboardCallback {
         void onSuccess(List<PlayerProfile> players, boolean isFromCache);
@@ -240,41 +237,28 @@ public class LeaderboardRepository {
     }
 
     /**
-     * Calculates the exact rating delta using standard Elo formula:
-     * Expected score E_A = 1.0 / (1.0 + 10 ^ ((opponentElo - playerRating) / 400.0))
-     * Delta = K * (Actual - Expected)
-     * Win: Actual = 1.0
-     * Draw: Actual = 0.5
-     * Loss: Actual = 0.0
-     * Result is strictly clamped so player rating stays within [MIN_ELO (0), MAX_ELO (2100)].
+     * Calculates the match points from the selected PC difficulty. Each 100-Elo
+     * difficulty step adds 2 points to wins, increases the loss penalty gradually
+     * from 5 to 74 points, and adds 1 point to draws.
+     * Result is clamped so the player rating remains within [MIN_ELO, MAX_ELO].
      */
     public static int calculateEloDelta(long playerRating, int opponentElo, boolean isWin, boolean isDraw) {
         long rA = Math.max(MIN_ELO, Math.min(MAX_ELO, playerRating));
         long rB = Math.max(100L, Math.min(MAX_ELO, opponentElo));
+        int difficultyLevel = (int) (Math.round(rB / 100.0) * 100);
+        difficultyLevel = Math.max(100, Math.min((int) MAX_ELO, difficultyLevel));
+        int levelSteps = (difficultyLevel - 100) / 100;
 
-        double exponent = (rB - rA) / 400.0;
-        double expectedScore = 1.0 / (1.0 + Math.pow(10.0, exponent));
-
-        double actualScore;
+        int delta;
         if (isWin) {
-            actualScore = 1.0;
+            delta = 3 + 2 * levelSteps;
         } else if (isDraw) {
-            actualScore = 0.5;
+            delta = 1 + levelSteps;
         } else {
-            actualScore = 0.0;
+            int lossPenalty = 5 + (69 * levelSteps + 10) / 20;
+            delta = -lossPenalty;
         }
 
-        double rawDelta = K_FACTOR * (actualScore - expectedScore);
-        int delta = (int) Math.round(rawDelta);
-
-        // Ensure minimum 1 pt change for decisive games unless already clamped
-        if (isWin && delta < 1) {
-            delta = 1;
-        } else if (!isWin && !isDraw && delta > -1) {
-            delta = -1;
-        }
-
-        // Clamp delta so playerRating + delta stays strictly between MIN_ELO (0) and MAX_ELO (2100)
         long target = rA + delta;
         if (target > MAX_ELO) {
             delta = (int) (MAX_ELO - rA);
