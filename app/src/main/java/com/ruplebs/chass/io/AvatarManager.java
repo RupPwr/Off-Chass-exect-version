@@ -7,7 +7,6 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.util.Log;
-import android.util.LruCache;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;

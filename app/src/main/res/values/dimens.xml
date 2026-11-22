@@ -2,7 +2,6 @@
 <resources>
     <!-- Consistent Corner Radii across the App based on Reference Design -->
     <dimen name="corner_radius_card">12dp</dimen>
-    <dimen name="corner_radius_dialog">12dp</dimen>
     <dimen name="corner_radius_button">10dp</dimen>
     <dimen name="corner_radius_input">10dp</dimen>
     <dimen name="corner_radius_strip">10dp</dimen>

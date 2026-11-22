@@ -1,15 +1,34 @@
-# Kept for future release shrinker rules.
+# Production ProGuard / R8 Rules for Off Chass
 
-# Firebase Auth - Keep required classes from being stripped by R8
+# Java / Kotlin Attributes
 -keepattributes Signature
 -keepattributes *Annotation*
+-keepattributes SourceFile,LineNumberTable
 
-# Firebase Firestore - Prevent stripping of reflection-based deserialization
+# Firebase Auth & Firestore
 -keep class com.google.firebase.** { *; }
 -keep class com.google.android.gms.** { *; }
 
-# Keep PlayerProfile fields for Firestore serialization via toMap()/fromMap()
+# Data Models (Firestore / JSON Serialization)
 -keep class com.ruplebs.chass.io.PlayerProfile { *; }
+-keep class com.ruplebs.chass.io.Puzzle { *; }
+-keep class com.ruplebs.chass.io.SavedGameManager$SavedGameState { *; }
+
+# AndroidSVG (Reflection-based CSS & SVG Parser)
+-keep class com.caverock.androidsvg.** { *; }
+
+# Custom Views inflated via XML
+-keep public class * extends android.view.View {
+    public <init>(android.content.Context);
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+}
+
+# Keep Enums
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # Strip debug and verbose logging statements in release builds for production privacy and performance
 -assumenosideeffects class android.util.Log {

@@ -35,7 +35,7 @@
                         android:layout_height="22dp"
                         android:layout_gravity="center"
                         android:contentDescription="Computer"
-                        android:src="@drawable/ic_robot"
+                        android:src="@drawable/ic_computer"
                         app:tint="@color/gold_accent" />
                 </FrameLayout>
 

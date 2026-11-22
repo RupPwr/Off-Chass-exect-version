@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace 'com.ruplebs.chass.io'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.ruplebs.chass.io'
         minSdk 29
-        targetSdk 35
-        versionCode 1
+        targetSdk 36
+        versionCode 9
         versionName '2.1.0'
     }
     buildFeatures { buildConfig true }
@@ -47,4 +47,6 @@ dependencies {
 
     // AndroidSVG for high-fidelity SVG rendering of profile avatars
     implementation 'com.caverock:androidsvg-aar:1.4'
+
+    testImplementation 'junit:junit:4.13.2'
 }
