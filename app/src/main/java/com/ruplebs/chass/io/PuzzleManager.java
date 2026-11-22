@@ -3,8 +3,6 @@ package com.ruplebs.chass.io;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import com.google.firebase.auth.FirebaseUser;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -13,12 +11,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.Map;
 
 /**
  * Manages loading of 100 curated chess puzzles and tracks level progression
- * per user account in SharedPreferences, seamlessly backed up and restored via Cloud Firestore.
+ * locally in SharedPreferences. 100% offline, privacy-focused.
  */
 public final class PuzzleManager {
     private static final String PREF_NAME = "off_chass_puzzles_pref";
@@ -31,22 +28,19 @@ public final class PuzzleManager {
 
     /**
      * Returns the active user's storage key prefix.
-     * Google Accounts: "u_<uid>"
-     * Guest Accounts: "u_guest"
+     * Fixed to "u_guest" to ensure all data remains local and existing guest progress is preserved.
      */
     public static String getActiveUserKey() {
-        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
-        if (user != null && !user.isAnonymous()) {
-            return "u_" + user.getUid();
-        }
         return "u_guest";
     }
 
     /**
-     * Seamlessly migrates unscoped legacy puzzle progress to the active user's scoped storage.
+     * Seamlessly migrates legacy unscoped or user-scoped puzzle progress to the local "u_guest" storage.
      */
     private static void checkAndMigrateLegacyProgress(Context context, SharedPreferences prefs, String userKey) {
         String userUnlockedKey = userKey + "_" + KEY_UNLOCKED_LEVEL;
+
+        // 1. Migrate unscoped legacy keys (version < 9)
         if (!prefs.contains(userUnlockedKey) && prefs.contains(KEY_UNLOCKED_LEVEL)) {
             int legacyUnlocked = prefs.getInt(KEY_UNLOCKED_LEVEL, 1);
             SharedPreferences.Editor editor = prefs.edit();
@@ -58,6 +52,32 @@ public final class PuzzleManager {
                 }
             }
             editor.apply();
+        }
+
+        // 2. Fallback check: If u_guest has default level 1, search all keys in prefs for any previous u_<uid> progress on test devices
+        if (prefs.getInt(userUnlockedKey, 1) <= 1) {
+            Map<String, ?> all = prefs.getAll();
+            int maxUnlocked = 1;
+            String bestKeyPrefix = null;
+            for (String key : all.keySet()) {
+                if (key.startsWith("u_") && key.endsWith("_" + KEY_UNLOCKED_LEVEL) && !key.equals(userUnlockedKey)) {
+                    Object val = all.get(key);
+                    if (val instanceof Integer && ((Integer) val) > maxUnlocked) {
+                        maxUnlocked = (Integer) val;
+                        bestKeyPrefix = key.substring(0, key.indexOf("_" + KEY_UNLOCKED_LEVEL));
+                    }
+                }
+            }
+            if (bestKeyPrefix != null && maxUnlocked > 1) {
+                SharedPreferences.Editor editor = prefs.edit();
+                editor.putInt(userUnlockedKey, maxUnlocked);
+                for (int i = 1; i <= 100; i++) {
+                    if (prefs.getBoolean(bestKeyPrefix + "_" + KEY_SOLVED_PREFIX + i, false)) {
+                        editor.putBoolean(userKey + "_" + KEY_SOLVED_PREFIX + i, true);
+                    }
+                }
+                editor.apply();
+            }
         }
     }
 
@@ -157,7 +177,6 @@ public final class PuzzleManager {
 
     /**
      * Marks a level as solved and unlocks the next level.
-     * Automatically triggers Cloud Firestore synchronization for verified Google accounts.
      */
     public static void markLevelCompleted(Context context, int level) {
         if (context == null || level < 1 || level > 100) return;
@@ -174,40 +193,6 @@ public final class PuzzleManager {
             editor.putInt(userKey + "_" + KEY_UNLOCKED_LEVEL, nextUnlocked);
         }
         editor.apply();
-
-        // Cloud sync for verified Google Account
-        syncLevelCompletionToCloud(context, level, nextUnlocked);
-    }
-
-    /**
-     * Syncs a single puzzle completion event to the user's Cloud Firestore profile.
-     */
-    private static void syncLevelCompletionToCloud(Context context, int level, int unlockedLevel) {
-        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
-        if (user == null || user.isAnonymous()) {
-            return; // Guest user: strictly local
-        }
-        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-        if (profile == null || !profile.isGoogleAccount()) {
-            return;
-        }
-
-        List<Integer> solved = profile.getSolvedPuzzles();
-        if (solved == null) {
-            solved = new ArrayList<>();
-        }
-        if (!solved.contains(level)) {
-            solved.add(level);
-            Collections.sort(solved);
-        }
-        profile.setSolvedPuzzles(solved);
-        profile.setCompletedPuzzleCount(solved.size());
-
-        if (unlockedLevel > profile.getUnlockedPuzzleLevel()) {
-            profile.setUnlockedPuzzleLevel(unlockedLevel);
-        }
-
-        AuthManager.getInstance().saveProfile(profile, null);
     }
 
     /**
@@ -252,62 +237,5 @@ public final class PuzzleManager {
             }
         }
         return list;
-    }
-
-    /**
-     * Bidirectional sync between local SharedPreferences and Cloud Firestore profile.
-     * Merges solved puzzles using Set Union and preserves highest unlocked level (max rule).
-     * If local has newer progress than cloud, updates profile and writes to Firestore.
-     * If cloud has higher progress (e.g. after reinstall), updates local storage.
-     */
-    public static synchronized void syncWithCloud(Context context, String uid, PlayerProfile profile) {
-        if (context == null || uid == null || uid.isEmpty() || profile == null) return;
-        String userKey = "u_" + uid;
-        SharedPreferences prefs = getPrefs(context);
-        checkAndMigrateLegacyProgress(context, prefs, userKey);
-
-        int localUnlocked = prefs.getInt(userKey + "_" + KEY_UNLOCKED_LEVEL, 1);
-        int cloudUnlocked = profile.getUnlockedPuzzleLevel();
-        int mergedUnlocked = Math.max(localUnlocked, cloudUnlocked);
-        if (mergedUnlocked < 1) mergedUnlocked = 1;
-        if (mergedUnlocked > 100) mergedUnlocked = 100;
-
-        List<Integer> cloudSolved = profile.getSolvedPuzzles();
-        if (cloudSolved == null) cloudSolved = new ArrayList<>();
-
-        List<Integer> localSolved = getSolvedPuzzleIds(context, userKey);
-
-        // Union of solved puzzles to eliminate duplicates and merge both sources
-        Set<Integer> mergedSet = new TreeSet<>(cloudSolved);
-        mergedSet.addAll(localSolved);
-        List<Integer> mergedSolved = new ArrayList<>(mergedSet);
-
-        // Write merged progress back to local SharedPreferences
-        SharedPreferences.Editor editor = prefs.edit();
-        editor.putInt(userKey + "_" + KEY_UNLOCKED_LEVEL, mergedUnlocked);
-        for (int id : mergedSolved) {
-            editor.putBoolean(userKey + "_" + KEY_SOLVED_PREFIX + id, true);
-        }
-        editor.apply();
-
-        // Update profile in memory
-        boolean cloudNeedsUpdate = false;
-        if (mergedUnlocked > cloudUnlocked) {
-            profile.setUnlockedPuzzleLevel(mergedUnlocked);
-            cloudNeedsUpdate = true;
-        }
-        if (mergedSolved.size() > cloudSolved.size()) {
-            profile.setSolvedPuzzles(mergedSolved);
-            profile.setCompletedPuzzleCount(mergedSolved.size());
-            cloudNeedsUpdate = true;
-        } else {
-            profile.setSolvedPuzzles(mergedSolved);
-            profile.setCompletedPuzzleCount(mergedSolved.size());
-        }
-
-        // If local had newer progress that cloud lacked, persist to Firestore
-        if (cloudNeedsUpdate && profile.isGoogleAccount()) {
-            AuthManager.getInstance().saveProfile(profile, null);
-        }
     }
 }

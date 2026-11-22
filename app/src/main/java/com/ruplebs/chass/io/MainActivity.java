@@ -35,10 +35,14 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -48,7 +52,6 @@ import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
-import com.google.firebase.auth.FirebaseUser;
 import android.text.Editable;
 import android.text.Html;
 import android.text.TextWatcher;
@@ -66,9 +69,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     public static final int SCREEN_HOME = 0;
     public static final int SCREEN_GAME = 1;
     public static final int SCREEN_SETTINGS = 2;
-    public static final int SCREEN_LEADERBOARD = 3;
-    public static final int SCREEN_PROFILE_SETUP = 4;
-    public static final int SCREEN_PUZZLES_LIST = 5;
+    public static final int SCREEN_PROFILE_SETUP = 3;
+    public static final int SCREEN_PUZZLES_LIST = 4;
 
     private static final String PREFS_NAME = "chass_prefs";
     public static final String KEY_SOUND = "sound_enabled";
@@ -89,7 +91,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private static final String KEY_STAT_LOSSES = "stat_losses";
     private static final String KEY_STAT_DRAWS = "stat_draws";
     private static final String KEY_PROFILE_COMPLETED = "profile_completed";
-    private static final String KEY_PLAYER_UID = "player_numeric_uid";
     private static final String KEY_PLAYER_COUNTRY = "player_country";
     private static final String KEY_PLAYER_LEVEL = "player_level";
     private static final String KEY_PLAYER_NAME = "player_name";
@@ -140,7 +141,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private long lastMatchPreviousRating = 250L;
     private int lastMatchDelta = 0;
     private long lastMatchNewRating = 250L;
-    private boolean isLoggingOut = false;
 
     // Common Top Bar Views
     private ImageButton btnTopBack;
@@ -154,9 +154,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private LinearLayout btnBottomPlay;
     private ImageView ivBottomPlayIcon;
     private TextView tvBottomPlayLabel;
-    private LinearLayout btnBottomLeaderboard;
-    private ImageView ivBottomLeaderboardIcon;
-    private TextView tvBottomLeaderboardLabel;
     private LinearLayout btnBottomSettings;
     private ImageView ivBottomSettingsIcon;
     private TextView tvBottomSettingsLabel;
@@ -165,12 +162,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private ScrollView layoutHomeScreen;
     private LinearLayout layoutGameScreen;
     private ScrollView layoutSettingsScreen;
-    private FrameLayout layoutLeaderboardScreen;
     private ScrollView layoutProfileSetupScreen;
 
     // Profile Setup Screen Views
-    private TextView tvSetupPlayerUid;
-    private ImageButton btnCopyUid;
     private TextInputLayout tilSetupPlayerName;
     private TextInputEditText etSetupPlayerName;
     private TextInputLayout tilSetupCountry;
@@ -182,23 +176,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private MaterialButton btnSaveProfile;
     private ProgressBar progressSaveProfile;
     private boolean isSavingProfile = false;
-
-    // Leaderboard Views
-    private TextView tvLeaderboardSeasonTitle;
-    private TextView tvLeaderboardCutoffNotice;
-    private ImageButton btnRefreshLeaderboard;
-    private RecyclerView rvLeaderboard;
-    private ProgressBar progressLeaderboard;
-    private LinearLayout layoutLeaderboardError;
-    private TextView tvLeaderboardError;
-    private MaterialButton btnRetryLeaderboard;
-    private LinearLayout layoutLeaderboardEmpty;
-    private LinearLayout layoutCurrentPlayerSticky;
-    private TextView tvStickyUserRank;
-    private TextView tvStickyUserName;
-    private TextView tvStickyUserStatus;
-    private TextView tvStickyUserScore;
-    private LeaderboardAdapter leaderboardAdapter;
 
     // Home Screen Views
     private TextView tvHomeGreeting;
@@ -304,6 +281,17 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        View mainRoot = findViewById(R.id.mainRootLayout);
+        if (mainRoot != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(mainRoot, (v, windowInsets) -> {
+                Insets insets = windowInsets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+        }
+        setupBackNavigation();
+
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         boolean soundEnabled = prefs.getBoolean(KEY_SOUND, true);
         hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true);
@@ -356,16 +344,22 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         // Preload match stats
         refreshStatsUi();
 
-        // Setup Firebase Authentication and Leaderboard
-        setupAuth();
+        // Setup local profile
+        setupLocalProfile();
 
         if (savedInstanceState != null) {
             restoreState(savedInstanceState);
             showScreen(SCREEN_GAME);
         } else {
-            // Initialize game state in background and present clean Home screen
+            // Initialize game state in background
             startNewGame(gameMode, humanSide, engineElo, false);
-            showScreen(SCREEN_HOME);
+            PlayerProfile profile = PlayerProfile.load(this);
+            if (!profile.isProfileCompleted()) {
+                showScreen(SCREEN_PROFILE_SETUP);
+                prepareProfileSetupScreen(profile);
+            } else {
+                showScreen(SCREEN_HOME);
+            }
         }
     }
 
@@ -376,10 +370,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         tvAppTitle = findViewById(R.id.tvAppTitle);
         btnTopProfileAvatar = findViewById(R.id.btnTopProfileAvatar);
         ivTopProfileAvatarIcon = findViewById(R.id.ivTopProfileAvatarIcon);
-        String initialAvatar = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                .getString(KEY_PLAYER_AVATAR + "_guest", AvatarManager.DEFAULT_AVATAR);
+        PlayerProfile initialProfile = PlayerProfile.load(this);
         if (ivTopProfileAvatarIcon != null) {
-            AvatarManager.loadAvatarIntoImageView(this, initialAvatar, ivTopProfileAvatarIcon, 72);
+            AvatarManager.loadAvatarIntoImageView(this, initialProfile.getAvatarId(), ivTopProfileAvatarIcon, 72);
         }
 
         // Bottom Navigation Bar
@@ -387,9 +380,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnBottomPlay = findViewById(R.id.btnBottomPlay);
         ivBottomPlayIcon = findViewById(R.id.ivBottomPlayIcon);
         tvBottomPlayLabel = findViewById(R.id.tvBottomPlayLabel);
-        btnBottomLeaderboard = findViewById(R.id.btnBottomLeaderboard);
-        ivBottomLeaderboardIcon = findViewById(R.id.ivBottomLeaderboardIcon);
-        tvBottomLeaderboardLabel = findViewById(R.id.tvBottomLeaderboardLabel);
         btnBottomSettings = findViewById(R.id.btnBottomSettings);
         ivBottomSettingsIcon = findViewById(R.id.ivBottomSettingsIcon);
         tvBottomSettingsLabel = findViewById(R.id.tvBottomSettingsLabel);
@@ -398,12 +388,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         layoutHomeScreen = findViewById(R.id.layoutHomeScreen);
         layoutGameScreen = findViewById(R.id.layoutGameScreen);
         layoutSettingsScreen = findViewById(R.id.layoutSettingsScreen);
-        layoutLeaderboardScreen = findViewById(R.id.layoutLeaderboardScreen);
         layoutProfileSetupScreen = findViewById(R.id.layoutProfileSetupScreen);
 
         // Profile Setup Screen Views
-        tvSetupPlayerUid = findViewById(R.id.tvSetupPlayerUid);
-        btnCopyUid = findViewById(R.id.btnCopyUid);
         tilSetupPlayerName = findViewById(R.id.tilSetupPlayerName);
         etSetupPlayerName = findViewById(R.id.etSetupPlayerName);
         tilSetupCountry = findViewById(R.id.tilSetupCountry);
@@ -414,26 +401,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         tvSetupErrorMessage = findViewById(R.id.tvSetupErrorMessage);
         btnSaveProfile = findViewById(R.id.btnSaveProfile);
         progressSaveProfile = findViewById(R.id.progressSaveProfile);
-
-        // Leaderboard Views
-        tvLeaderboardSeasonTitle = findViewById(R.id.tvLeaderboardSeasonTitle);
-        tvLeaderboardCutoffNotice = findViewById(R.id.tvLeaderboardCutoffNotice);
-        btnRefreshLeaderboard = findViewById(R.id.btnRefreshLeaderboard);
-        rvLeaderboard = findViewById(R.id.rvLeaderboard);
-        progressLeaderboard = findViewById(R.id.progressLeaderboard);
-        layoutLeaderboardError = findViewById(R.id.layoutLeaderboardError);
-        tvLeaderboardError = findViewById(R.id.tvLeaderboardError);
-        btnRetryLeaderboard = findViewById(R.id.btnRetryLeaderboard);
-        layoutLeaderboardEmpty = findViewById(R.id.layoutLeaderboardEmpty);
-        layoutCurrentPlayerSticky = findViewById(R.id.layoutCurrentPlayerSticky);
-        tvStickyUserRank = findViewById(R.id.tvStickyUserRank);
-        tvStickyUserName = findViewById(R.id.tvStickyUserName);
-        tvStickyUserStatus = findViewById(R.id.tvStickyUserStatus);
-        tvStickyUserScore = findViewById(R.id.tvStickyUserScore);
-
-        rvLeaderboard.setLayoutManager(new LinearLayoutManager(this));
-        leaderboardAdapter = new LeaderboardAdapter();
-        rvLeaderboard.setAdapter(leaderboardAdapter);
 
         // Home Screen Views
         tvHomeGreeting = findViewById(R.id.tvHomeGreeting);
@@ -560,12 +527,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         // Bottom Navigation Bar
         btnBottomPlay.setOnClickListener(v -> showScreen(SCREEN_HOME));
-        btnBottomLeaderboard.setOnClickListener(v -> showScreen(SCREEN_LEADERBOARD));
         btnBottomSettings.setOnClickListener(v -> showScreen(SCREEN_SETTINGS));
-
-        // Leaderboard Controls
-        btnRefreshLeaderboard.setOnClickListener(v -> loadLeaderboard(true));
-        btnRetryLeaderboard.setOnClickListener(v -> loadLeaderboard(true));
 
         // Home Screen Game Mode Cards
         updateHomeAiSubtitle();
@@ -763,15 +725,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         ArrayAdapter<String> levelAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, PlayerProfile.CHESS_LEVELS);
         actvSetupChessLevel.setAdapter(levelAdapter);
 
-        btnCopyUid.setOnClickListener(v -> {
-            String uidText = tvSetupPlayerUid.getText().toString();
-            android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Player UID", uidText));
-                Toast.makeText(this, "Player UID copied: " + uidText, Toast.LENGTH_SHORT).show();
-            }
-        });
-
         btnSaveProfile.setOnClickListener(v -> handleSaveProfile());
 
         etSetupPlayerName.addTextChangedListener(new TextWatcher() {
@@ -803,7 +756,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         layoutHomeScreen.setVisibility(screen == SCREEN_HOME ? View.VISIBLE : View.GONE);
         layoutGameScreen.setVisibility(screen == SCREEN_GAME ? View.VISIBLE : View.GONE);
         layoutSettingsScreen.setVisibility(screen == SCREEN_SETTINGS ? View.VISIBLE : View.GONE);
-        layoutLeaderboardScreen.setVisibility(screen == SCREEN_LEADERBOARD ? View.VISIBLE : View.GONE);
         layoutProfileSetupScreen.setVisibility(screen == SCREEN_PROFILE_SETUP ? View.VISIBLE : View.GONE);
         if (layoutPuzzlesListScreen != null) {
             layoutPuzzlesListScreen.setVisibility(screen == SCREEN_PUZZLES_LIST ? View.VISIBLE : View.GONE);
@@ -817,9 +769,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         ivBottomPlayIcon.setColorFilter(screen == SCREEN_HOME ? activeColor : inactiveColor);
         tvBottomPlayLabel.setTextColor(screen == SCREEN_HOME ? activeColor : inactiveColor);
-
-        ivBottomLeaderboardIcon.setColorFilter(screen == SCREEN_LEADERBOARD ? activeColor : inactiveColor);
-        tvBottomLeaderboardLabel.setTextColor(screen == SCREEN_LEADERBOARD ? activeColor : inactiveColor);
 
         ivBottomSettingsIcon.setColorFilter(screen == SCREEN_SETTINGS ? activeColor : inactiveColor);
         tvBottomSettingsLabel.setTextColor(screen == SCREEN_SETTINGS ? activeColor : inactiveColor);
@@ -853,7 +802,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             updateHomeAiSubtitle();
             updatePuzzlesProgressUi();
             refreshStatsUi();
-            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
+            updateProfileUi(PlayerProfile.load(this));
         } else if (screen == SCREEN_GAME) {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
@@ -879,13 +828,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 puzzleAdapter.notifyDataSetChanged();
             }
             updatePuzzlesProgressUi();
-        } else if (screen == SCREEN_LEADERBOARD) {
-            btnTopBack.setVisibility(View.VISIBLE);
-            ivBrandIcon.setVisibility(View.GONE);
-            btnTopProfileAvatar.setVisibility(View.GONE);
-            tvAppTitle.setText("Leaderboard");
-            loadLeaderboard(false);
-            stopCrownAnimation();
         } else {
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
@@ -1067,11 +1009,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (tvTitle != null) tvTitle.setText(title);
         if (tvSubtitle != null) tvSubtitle.setText(subtitle);
         if (tvContent != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                tvContent.setText(Html.fromHtml(htmlContent, Html.FROM_HTML_MODE_LEGACY));
-            } else {
-                tvContent.setText(Html.fromHtml(htmlContent));
-            }
+            tvContent.setText(Html.fromHtml(htmlContent, Html.FROM_HTML_MODE_LEGACY));
         }
 
         if (btnCloseTop != null) {
@@ -1088,66 +1026,103 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private void showTermsAndConditionsDialog() {
         String termsHtml = "<b>TERMS &amp; CONDITIONS</b><br/>" +
-                "<font color=\"#97958D\">Last Updated: October 2026 • Version 2.1.0</font><br/><br/>" +
+                "<font color=\"#97958D\">Last Updated: November 2026</font><br/><br/>" +
                 "<b><font color=\"#D97757\">1. Acceptance of Terms</font></b><br/>" +
-                "By installing, accessing, or playing Off Chass, you agree to be bound by these Terms &amp; Conditions. If you do not agree to these terms, please do not use the application.<br/><br/>" +
+                "By installing, accessing, or playing Off Chass, you agree to be bound by these Terms &amp; Conditions. If you do not agree with these terms, please do not use the application.<br/><br/>" +
                 "<b><font color=\"#D97757\">2. License &amp; Use of the App</font></b><br/>" +
-                "Ruplebs grants you a personal, non-exclusive, non-transferable, revocable license to use Off Chass for personal, non-commercial entertainment and skill improvement. All rights not expressly granted are reserved.<br/><br/>" +
-                "<b><font color=\"#D97757\">3. Fair Play &amp; Community Standards</font></b><br/>" +
-                "Off Chass values integrity and fair competition on the Global Leaderboard:<br/><br/>" +
-                "• <b>No Cheating:</b> You agree not to use automated chess bots, external engine assistance, or algorithmic move analyzers during rated leaderboard play.<br/><br/>" +
-                "• <b>Sportsmanship:</b> Profile names and avatars must not contain offensive, abusive, defamatory, or unlawful language or iconography.<br/><br/>" +
-                "• Accounts found violating fair play guidelines may be reset or restricted from ranked competition.<br/><br/>" +
-                "<b><font color=\"#D97757\">4. Offline First &amp; Connectivity</font></b><br/>" +
-                "Off Chass is designed as an offline-first cleanroom chess application. Single-player matches against the computer and local Pass &amp; Play do not require any network connection. Internet connectivity is only required to synchronize leaderboard standings and cloud profile ratings.<br/><br/>" +
-                "<b><font color=\"#D97757\">5. Intellectual Property</font></b><br/>" +
-                "• The rules of standard Chess are in the public domain.<br/><br/>" +
-                "• Original code, user interface, brand assets, and custom artwork of Off Chass are protected by copyright and intellectual property laws.<br/><br/>" +
-                "• Third-party piece themes, typography, and libraries are used under their respective open-source licenses as detailed in the Legal section.<br/><br/>" +
-                "<b><font color=\"#D97757\">6. Disclaimer of Warranties</font></b><br/>" +
-                "Off Chass is provided on an &quot;AS IS&quot; and &quot;AS AVAILABLE&quot; basis without warranties of any kind, whether express or implied. While we strive for zero bugs and optimal performance, we do not guarantee uninterrupted or error-free gameplay.<br/><br/>" +
-                "<b><font color=\"#D97757\">7. Limitation of Liability</font></b><br/>" +
-                "In no event shall the developers of Off Chass be liable for any indirect, incidental, or consequential damages arising from the use or inability to use the application.<br/><br/>" +
-                "<b><font color=\"#D97757\">8. Updates &amp; Modifications</font></b><br/>" +
-                "We may periodically update these Terms to reflect new features, performance improvements, or legal requirements. Continued use of the application constitutes acceptance of updated terms.";
+                "Ruplebs grants you a personal, non-exclusive, non-transferable, revocable license to use Off Chass for personal, non-commercial entertainment and chess skill improvement.<br/><br/>" +
+                "You may not copy, modify, distribute, reverse engineer, or commercially exploit the application without prior written permission, except where permitted by applicable law.<br/><br/>" +
+                "All rights not expressly granted are reserved.<br/><br/>" +
+                "<b><font color=\"#D97757\">3. Fair Play &amp; Game Rules</font></b><br/>" +
+                "Off Chass is designed to provide a fair and enjoyable chess experience.<br/><br/>" +
+                "• Players are encouraged to follow standard chess rules.<br/>" +
+                "• The use of external chess engines or automated tools is discouraged when using the app for personal skill development.<br/>" +
+                "• Users must not attempt to modify, exploit, or interfere with the application&#39;s functionality.<br/><br/>" +
+                "<b><font color=\"#D97757\">4. Offline Gameplay &amp; Data Storage</font></b><br/>" +
+                "Off Chass is an offline chess application designed to work without an internet connection.<br/><br/>" +
+                "• Single-player matches against the computer do not require an internet connection.<br/>" +
+                "• Local Pass &amp; Play matches are available offline.<br/>" +
+                "• Game progress, settings, and other locally generated information are stored on the user&#39;s device.<br/>" +
+                "• The application does not require user registration or Google Sign-In.<br/>" +
+                "• The application does not provide online multiplayer, cloud synchronization, or online leaderboards.<br/><br/>" +
+                "Users are responsible for maintaining their own device data and backups.<br/><br/>" +
+                "<b><font color=\"#D97757\">5. Privacy &amp; Personal Data</font></b><br/>" +
+                "Off Chass is designed to operate locally on your device.<br/><br/>" +
+                "The application does not require users to provide personal information to create an account or access its core gameplay features.<br/><br/>" +
+                "Game-related information stored locally remains on the user&#39;s device and is not transmitted to our servers.<br/><br/>" +
+                "<b><font color=\"#D97757\">6. Intellectual Property</font></b><br/>" +
+                "The rules of standard Chess are in the public domain.<br/><br/>" +
+                "Original source code, user interface, brand assets, custom artwork, and other original materials of Off Chass are protected by applicable copyright and intellectual property laws.<br/><br/>" +
+                "Third-party libraries, fonts, and other resources are used under their respective licenses.<br/><br/>" +
+                "<b><font color=\"#D97757\">7. Disclaimer of Warranties</font></b><br/>" +
+                "Off Chass is provided on an &quot;AS IS&quot; and &quot;AS AVAILABLE&quot; basis without warranties of any kind, whether express or implied.<br/><br/>" +
+                "While we strive to provide a smooth and reliable gaming experience, we do not guarantee uninterrupted operation, compatibility with every device, or completely error-free gameplay.<br/><br/>" +
+                "<b><font color=\"#D97757\">8. Limitation of Liability</font></b><br/>" +
+                "To the maximum extent permitted by applicable law, Ruplebs and its developers shall not be liable for any indirect, incidental, special, or consequential damages arising from the use of or inability to use the application.<br/><br/>" +
+                "<b><font color=\"#D97757\">9. Updates &amp; Modifications</font></b><br/>" +
+                "We may periodically update Off Chass to introduce new features, improve performance, fix bugs, or address legal requirements.<br/><br/>" +
+                "These Terms &amp; Conditions may also be updated from time to time. The latest version will be made available through the application or an appropriate publication channel.<br/><br/>" +
+                "<b><font color=\"#D97757\">10. Contact Information</font></b><br/>" +
+                "For questions, feedback, or concerns regarding Off Chass or these Terms &amp; Conditions, please contact us through the developer contact information provided on the Google Play Store listing.<br/><br/>" +
+                "<font color=\"#97958D\">© 2026 Ruplebs. All Rights Reserved.</font>";
 
-        showLegalDialog("TERMS & CONDITIONS", "Last Updated: October 2026 • Version 2.1.0", termsHtml);
+        showLegalDialog("TERMS & CONDITIONS", "Last Updated: November 2026", termsHtml);
     }
 
     private void showPrivacyPolicyDialog() {
         String privacyHtml = "<b>PRIVACY POLICY</b><br/>" +
-                "<font color=\"#97958D\">Effective Date: October 2026 • Version 2.1.0</font><br/><br/>" +
+                "<font color=\"#97958D\">Effective Date: November 2026</font><br/><br/>" +
                 "<b><font color=\"#D97757\">1. Our Core Privacy Principle</font></b><br/>" +
-                "Off Chass is built with a strict privacy-by-design, zero-telemetry philosophy. We do not sell your data, we do not track your online activities, and we do not include third-party advertising or invasive tracking SDKs.<br/><br/>" +
+                "Off Chass is designed with a privacy-first approach. We respect your privacy and aim to minimize the collection and processing of personal information.<br/><br/>" +
+                "We do not require users to create an account, sign in with Google, or provide personal information to play the game.<br/><br/>" +
+                "We do not sell personal data, use third-party advertising, or operate online tracking services.<br/><br/>" +
                 "<b><font color=\"#D97757\">2. Information We Process</font></b><br/>" +
-                "• <b>Guest Mode (Default):</b> When you play as a Guest, a random anonymous numeric UID is generated locally on your device. Match statistics and settings are saved solely on your device storage.<br/><br/>" +
-                "• <b>Optional Google Sign-In:</b> If you choose to link a Google Account to preserve your Global Leaderboard ranking, Google Authentication provides your public display name, email, and avatar ID.<br/><br/>" +
-                "• <b>Strict Email Privacy:</b> Your email address is used solely for secure Firebase Authentication identity verification and is never displayed publicly on leaderboards or shared with any third party.<br/><br/>" +
-                "• <b>Gameplay &amp; Preferences:</b> Board themes, piece themes, sound/haptic toggles, and saved matches are stored locally on your device using Android SharedPreferences and local storage.<br/><br/>" +
+                "<b>Gameplay &amp; Statistics:</b><br/>" +
+                "Game progress, match statistics, playing preferences, and other gameplay-related information may be stored locally on your device.<br/><br/>" +
+                "<b>Game Settings:</b><br/>" +
+                "Board themes, piece themes, sound settings, haptic feedback preferences, and other customization options are stored locally on your device.<br/><br/>" +
+                "<b>No Account Information:</b><br/>" +
+                "Off Chass does not provide Google Sign-In, user registration, or account-based services.<br/><br/>" +
+                "We do not collect Google Account details, email addresses, profile pictures, or authentication credentials.<br/><br/>" +
                 "<b><font color=\"#D97757\">3. App Permissions</font></b><br/>" +
-                "Off Chass requests only the absolute minimum permissions required for operation:<br/><br/>" +
-                "• <b>android.permission.VIBRATE:</b> Used exclusively to provide tactile haptic feedback during piece moves, captures, checks, and settings interactions.<br/><br/>" +
-                "• <b>android.permission.INTERNET:</b> Used exclusively to sync Global Top 100 leaderboard rankings via Google Firebase Firestore.<br/><br/>" +
-                "• <b>android.permission.ACCESS_NETWORK_STATE:</b> Used to check connectivity status before attempting to reach cloud leaderboard services.<br/><br/>" +
-                "No camera, microphone, contacts, storage permissions, or location tracking are requested.<br/><br/>" +
-                "<b><font color=\"#D97757\">4. Data Storage &amp; Cloud Security</font></b><br/>" +
-                "Cloud leaderboard data is hosted on Google Cloud Firebase Firestore with strict database rules ensuring players can only update their own profile and authenticated game ratings.<br/><br/>" +
+                "Off Chass requests only the permissions necessary for its functionality.<br/><br/>" +
+                "• <b>android.permission.VIBRATE:</b> Used to provide haptic feedback during gameplay and user interactions.<br/><br/>" +
+                "The application does not require camera, microphone, contacts, or location permissions for its core gameplay functionality.<br/><br/>" +
+                "<b><font color=\"#D97757\">4. Data Storage &amp; Security</font></b><br/>" +
+                "Off Chass is designed to work entirely offline.<br/><br/>" +
+                "• Gameplay data and preferences are stored locally on your device.<br/>" +
+                "• We do not operate cloud servers for storing player profiles or game statistics.<br/>" +
+                "• We do not synchronize gameplay data with external servers.<br/>" +
+                "• We do not transmit your personal gameplay information to our servers.<br/><br/>" +
+                "Your locally stored game data may be lost if you uninstall the application, clear its storage, or reset your device.<br/><br/>" +
+                "Device-level backup behavior, if enabled, may depend on your Android settings and backup services.<br/><br/>" +
                 "<b><font color=\"#D97757\">5. Your Data Rights &amp; Control</font></b><br/>" +
-                "You have full control over your data:<br/><br/>" +
-                "• You can customize your player display name, country flag, and avatar at any time in Profile Settings.<br/><br/>" +
-                "• You can reset local statistics or play 100% offline at any time without linking an account.<br/><br/>" +
-                "• You can sign out or switch accounts at your convenience.<br/><br/>" +
+                "You have control over the information stored by the application on your device.<br/><br/>" +
+                "• You can play the game without creating an account.<br/>" +
+                "• You can use the application without an internet connection.<br/>" +
+                "• You can reset locally stored game statistics and settings where supported.<br/>" +
+                "• You can clear application data or uninstall the application to remove locally stored information.<br/><br/>" +
+                "Since Off Chass does not maintain user accounts or a cloud-based player database, there is no online account information to delete.<br/><br/>" +
                 "<b><font color=\"#D97757\">6. Children&#39;s Privacy</font></b><br/>" +
-                "Off Chass is safe for all age groups. We do not knowingly collect personal information from children under 13, and the game does not feature chat, unmoderated messaging, or behavioral targeting.<br/><br/>" +
-                "<b><font color=\"#D97757\">7. Policy Updates</font></b><br/>" +
-                "Any updates to our Privacy Policy will be reflected in-app with a revised effective date.";
+                "Off Chass is designed as an offline chess game and does not require users to submit personal information or create accounts.<br/><br/>" +
+                "We do not knowingly collect personal information from children through the application&#39;s core gameplay functionality.<br/><br/>" +
+                "The application does not provide chat, private messaging, or online social interaction features.<br/><br/>" +
+                "<b><font color=\"#D97757\">7. Third-Party Services</font></b><br/>" +
+                "Off Chass does not use Google Sign-In, Firebase Authentication, Firebase Firestore, or third-party advertising services for its current core gameplay functionality.<br/><br/>" +
+                "Any third-party libraries included in the application are subject to their respective licenses.<br/><br/>" +
+                "<b><font color=\"#D97757\">8. Policy Updates</font></b><br/>" +
+                "We may update this Privacy Policy from time to time to reflect changes in application features, functionality, or applicable legal requirements.<br/><br/>" +
+                "Any changes will be published with an updated effective date.<br/><br/>" +
+                "<b><font color=\"#D97757\">9. Contact Us</font></b><br/>" +
+                "If you have questions or concerns regarding this Privacy Policy or the privacy practices of Off Chass, please contact us using the developer contact information available on our Google Play Store listing.<br/><br/>" +
+                "<font color=\"#97958D\">© 2026 Ruplebs. All Rights Reserved.</font>";
 
-        showLegalDialog("PRIVACY POLICY", "Effective Date: October 2026 • Version 2.1.0", privacyHtml);
+        showLegalDialog("PRIVACY POLICY", "Effective Date: November 2026", privacyHtml);
     }
 
     private void showOpenSourceLicensesDialog() {
         String licensesHtml = "<b>OPEN SOURCE LICENSES &amp; ATTRIBUTIONS</b><br/>" +
-                "<font color=\"#97958D\">Off Chass Version 2.1.0 • October 2026</font><br/><br/>" +
+                "<font color=\"#97958D\">Off Chass Version 2.1.0 • November 2026</font><br/><br/>" +
                 "<b><font color=\"#D97757\">1. AndroidSVG</font></b><br/>" +
                 "Copyright 2013-2018 Paul LeBeau, caverock.com<br/>" +
                 "Licensed under the Apache License, Version 2.0 (the &quot;License&quot;); you may not use this file except in compliance with the License.<br/>" +
@@ -1156,18 +1131,15 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 "<b><font color=\"#D97757\">2. AndroidX &amp; Material Components</font></b><br/>" +
                 "Copyright (C) 2018-2026 The Android Open Source Project<br/>" +
                 "Licensed under the Apache License, Version 2.0.<br/><br/>" +
-                "<b><font color=\"#D97757\">3. Google Play Services &amp; Firebase SDKs</font></b><br/>" +
-                "Copyright 2026 Google LLC<br/>" +
-                "Used in accordance with Google Play Services Terms of Service and Apache License 2.0.<br/><br/>" +
-                "<b><font color=\"#D97757\">4. Chess Piece Vector Themes</font></b><br/>" +
+                "<b><font color=\"#D97757\">3. Chess Piece Vector Themes</font></b><br/>" +
                 "• <b>Classic Theme:</b> Standard chess piece vector representations in the public domain.<br/>" +
                 "• <b>Wood &amp; Obsidian Themes:</b> Custom crafted vector artwork based on open-source vector sets licensed under CC BY-SA 3.0.<br/><br/>" +
-                "<b><font color=\"#D97757\">5. Game Mechanics &amp; AI Engine</font></b><br/>" +
+                "<b><font color=\"#D97757\">4. Game Mechanics &amp; AI Engine</font></b><br/>" +
                 "Standard chess rules governed by the International Chess Federation (FIDE) are in the public domain. Minimax game tree search with Alpha-Beta Pruning, evaluation tables, and piece-square tables are cleanroom implementations developed for Off Chass.<br/><br/>" +
-                "<b><font color=\"#D97757\">6. Copyright &amp; Trademark Notice</font></b><br/>" +
+                "<b><font color=\"#D97757\">5. Copyright &amp; Trademark Notice</font></b><br/>" +
                 "© 2026 Ruplebs. All rights reserved. Off Chass and its associated logo, visual identity, and cleanroom engine are proprietary intellectual property of Ruplebs.";
 
-        showLegalDialog("OPEN SOURCE & LEGAL", "Version 2.1.0 • October 2026", licensesHtml);
+        showLegalDialog("OPEN SOURCE & LEGAL", "Version 2.1.0 • November 2026", licensesHtml);
     }
 
     private void showBoardSelectionDialog() {
@@ -1338,29 +1310,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void refreshStatsUi() {
-        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
-        int wins = 0;
-        int losses = 0;
-        int draws = 0;
-
-        if (profile != null) {
-            wins = profile.getTotalWins();
-            losses = profile.getTotalLosses();
-            draws = profile.getTotalDraws();
-        } else if (user != null) {
-            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-            wins = prefs.getInt(KEY_STAT_WINS + "_" + user.getUid(), prefs.getInt(KEY_STAT_WINS, 0));
-            losses = prefs.getInt(KEY_STAT_LOSSES + "_" + user.getUid(), prefs.getInt(KEY_STAT_LOSSES, 0));
-            draws = prefs.getInt(KEY_STAT_DRAWS + "_" + user.getUid(), prefs.getInt(KEY_STAT_DRAWS, 0));
-        } else {
-            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-            wins = prefs.getInt(KEY_STAT_WINS, 0);
-            losses = prefs.getInt(KEY_STAT_LOSSES, 0);
-            draws = prefs.getInt(KEY_STAT_DRAWS, 0);
-        }
-
+        PlayerProfile profile = PlayerProfile.load(this);
+        int wins = profile.getTotalWins();
+        int losses = profile.getTotalLosses();
+        int draws = profile.getTotalDraws();
         int played = wins + losses + draws;
+
         tvStatPlayed.setText(String.valueOf(played));
         tvStatWins.setText(String.valueOf(wins));
         tvStatLosses.setText(String.valueOf(losses));
@@ -1824,46 +1779,23 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             else if (isWhiteWin || isBlackWin) losses++;
             else draws++;
 
-            // Calculate and sync Elo rating change immediately upon match conclusion
+            // Calculate and record Elo rating change immediately upon match conclusion
             if (!isScoreSyncedForMatch) {
                 isScoreSyncedForMatch = true;
-                PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-                lastMatchPreviousRating = (profile != null) ? profile.getCurrentSeasonScore() : 250L;
-                lastMatchDelta = LeaderboardRepository.calculateEloDelta(lastMatchPreviousRating, engineElo, isHumanWin, isDraw);
-                lastMatchNewRating = Math.max(LeaderboardRepository.MIN_ELO, Math.min(LeaderboardRepository.MAX_ELO, lastMatchPreviousRating + lastMatchDelta));
-
-                LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
-                    @Override
-                    public void onScoreUpdated(long newScore, int delta) {
-                        mainHandler.post(() -> {
-                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
-                        });
-                    }
-
-                    @Override
-                    public void onError(String errorMessage) {
-                        mainHandler.post(() -> {
-                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
-                        });
-                    }
-                });
+                PlayerProfile profile = PlayerProfile.load(this);
+                lastMatchPreviousRating = profile.getRating();
+                lastMatchDelta = profile.recordMatchResult(this, isHumanWin, isDraw, engineElo);
+                lastMatchNewRating = profile.getRating();
+                updateProfileUi(profile);
             }
         } else {
             if (isWhiteWin || isBlackWin) wins++;
             else draws++;
-        }
-
-        prefs.edit()
-                .putInt(KEY_STAT_PLAYED, played)
-                .putInt(KEY_STAT_WINS, wins)
-                .putInt(KEY_STAT_LOSSES, losses)
-                .putInt(KEY_STAT_DRAWS, draws)
-                .apply();
-
-        FirebaseUser activeUser = AuthManager.getInstance().getCurrentUser();
-        if (activeUser != null) {
             prefs.edit()
-                    .putInt(KEY_STAT_PLAYED + "_" + activeUser.getUid(), played)
+                    .putInt(KEY_STAT_PLAYED, played)
+                    .putInt(KEY_STAT_WINS, wins)
+                    .putInt(KEY_STAT_LOSSES, losses)
+                    .putInt(KEY_STAT_DRAWS, draws)
                     .apply();
         }
 
@@ -2090,34 +2022,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             // Ensure rating sync is executed if not already triggered in recordGameOutcome
             if (!isScoreSyncedForMatch) {
                 isScoreSyncedForMatch = true;
-                PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-                lastMatchPreviousRating = (profile != null) ? profile.getCurrentSeasonScore() : 250L;
-                lastMatchDelta = LeaderboardRepository.calculateEloDelta(lastMatchPreviousRating, engineElo, isHumanWin, isDraw);
-                lastMatchNewRating = Math.max(LeaderboardRepository.MIN_ELO, Math.min(LeaderboardRepository.MAX_ELO, lastMatchPreviousRating + lastMatchDelta));
-
-                LeaderboardRepository.getInstance(this).recordMatchResult(isHumanWin, isDraw, engineElo, new LeaderboardRepository.ScoreSyncCallback() {
-                    @Override
-                    public void onScoreUpdated(long newScore, int delta) {
-                        mainHandler.post(() -> {
-                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
-                        });
-                    }
-
-                    @Override
-                    public void onError(String errorMessage) {
-                        mainHandler.post(() -> {
-                            updateProfileUi(AuthManager.getInstance().getCurrentProfile());
-                        });
-                    }
-                });
+                PlayerProfile profile = PlayerProfile.load(this);
+                lastMatchPreviousRating = profile.getRating();
+                lastMatchDelta = profile.recordMatchResult(this, isHumanWin, isDraw, engineElo);
+                lastMatchNewRating = profile.getRating();
+                updateProfileUi(profile);
             }
 
             if (layoutRatingCard != null) {
                 layoutRatingCard.setVisibility(View.VISIBLE);
-                if (tvRatingOld != null) tvRatingOld.setText(lastMatchPreviousRating + " PTS");
+                if (tvRatingOld != null) tvRatingOld.setText(lastMatchPreviousRating + " ELO");
                 if (tvRatingDelta != null) {
                     String sign = (lastMatchDelta > 0) ? "+" : "";
-                    tvRatingDelta.setText(sign + lastMatchDelta + " PTS");
+                    tvRatingDelta.setText(sign + lastMatchDelta + " ELO");
                     if (lastMatchDelta > 0) {
                         tvRatingDelta.setTextColor(ContextCompat.getColor(this, R.color.green_accent));
                     } else if (lastMatchDelta < 0) {
@@ -2126,7 +2043,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                         tvRatingDelta.setTextColor(ContextCompat.getColor(this, R.color.gold_accent));
                     }
                 }
-                if (tvRatingNew != null) tvRatingNew.setText(lastMatchNewRating + " PTS");
+                if (tvRatingNew != null) tvRatingNew.setText(lastMatchNewRating + " ELO");
             }
         }
 
@@ -2167,59 +2084,45 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         showCustomDialog(dialog);
     }
 
-    @Override
-    public void onBackPressed() {
-        if (isAnyDialogShowing()) {
-            dismissActiveDialog();
-            return;
-        }
-        if (currentScreen == SCREEN_GAME && gameMode == MODE_PUZZLE) {
-            if (!isPuzzleSolved && !isPuzzleFailed) {
-                showConfirmExitPuzzleDialog();
-            } else {
-                showScreen(SCREEN_PUZZLES_LIST);
+    private void setupBackNavigation() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (isAnyDialogShowing()) {
+                    dismissActiveDialog();
+                    return;
+                }
+                if (currentScreen == SCREEN_GAME && gameMode == MODE_PUZZLE) {
+                    if (!isPuzzleSolved && !isPuzzleFailed) {
+                        showConfirmExitPuzzleDialog();
+                    } else {
+                        showScreen(SCREEN_PUZZLES_LIST);
+                    }
+                } else if (currentScreen == SCREEN_PUZZLES_LIST) {
+                    showScreen(SCREEN_HOME);
+                } else if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
+                    showConfirmExitGameDialog();
+                } else if (currentScreen != SCREEN_HOME) {
+                    showScreen(SCREEN_HOME);
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
             }
-        } else if (currentScreen == SCREEN_PUZZLES_LIST) {
-            showScreen(SCREEN_HOME);
-        } else if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver()) {
-            showConfirmExitGameDialog();
-        } else if (currentScreen != SCREEN_HOME) {
-            showScreen(SCREEN_HOME);
-        } else {
-            super.onBackPressed();
-        }
+        });
     }
 
     private void savePrefBoolean(String key, boolean value) {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(key, value).apply();
-        syncCurrentSettingsToCloud();
     }
 
     private void savePrefInt(String key, int value) {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt(key, value).apply();
-        syncCurrentSettingsToCloud();
-    }
-
-    private void syncCurrentSettingsToCloud() {
-        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-        if (profile != null && profile.isGoogleAccount()) {
-            SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-            profile.setSoundEnabled(p.getBoolean(KEY_SOUND, true));
-            profile.setHapticEnabled(p.getBoolean(KEY_HAPTIC, true));
-            profile.setBoardThemeIndex(p.getInt(KEY_THEME, 0));
-            profile.setPieceThemeIndex(p.getInt(KEY_PIECES_THEME, 0));
-            profile.setAnimationsEnabled(p.getBoolean(KEY_ANIMATIONS, true));
-            profile.setHighlightLastMove(p.getBoolean(KEY_HIGHLIGHT_LAST_MOVE, true));
-            profile.setShowLegalMoveDots(p.getBoolean(KEY_SHOW_LEGAL_MOVE_DOTS, true));
-            profile.setShowCoordinates(p.getBoolean(KEY_SHOW_COORDINATES, true));
-            profile.setCheckIndicator(p.getBoolean(KEY_CHECK_INDICATOR, true));
-            profile.setAlwaysPromoteToQueen(p.getBoolean(KEY_ALWAYS_PROMOTE_QUEEN, false));
-            AuthManager.getInstance().saveProfile(profile, null);
-        }
     }
 
     private void applySettingsFromProfile(PlayerProfile profile) {
-        if (profile == null || !profile.isGoogleAccount()) return;
+        if (profile == null) return;
         SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         p.edit()
                 .putBoolean(KEY_SOUND, profile.isSoundEnabled())
@@ -2265,6 +2168,15 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         outState.putInt("side", humanSide.ordinal());
         outState.putInt("elo", engineElo);
         outState.putBoolean("flipped", chessBoardView.isFlipped());
+        if (game != null && !game.isGameOver()) {
+            outState.putString("saved_fen", game.toFen());
+            outState.putString("saved_pgn", game.toPgn());
+        }
+        if (currentPuzzle != null) {
+            outState.putInt("saved_puzzle_id", currentPuzzle.id);
+            outState.putBoolean("saved_puzzle_solved", isPuzzleSolved);
+            outState.putBoolean("saved_puzzle_failed", isPuzzleFailed);
+        }
     }
 
     private void restoreState(Bundle state) {
@@ -2275,6 +2187,26 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         boolean flipped = state.getBoolean("flipped", false);
         chessBoardView.setFlipped(flipped);
         sliderSettingsElo.setProgress(eloToProgress(engineElo));
+        if (state.containsKey("saved_fen") && gameMode != MODE_PUZZLE) {
+            String fen = state.getString("saved_fen");
+            if (fen != null) {
+                game = new ChessGame();
+                game.loadFen(fen);
+                chessBoardView.setGame(game);
+            }
+        }
+        if (state.containsKey("saved_puzzle_id") && gameMode == MODE_PUZZLE) {
+            int puzzleId = state.getInt("saved_puzzle_id", 1);
+            Puzzle pz = PuzzleManager.getPuzzleById(this, puzzleId);
+            if (pz != null) {
+                currentPuzzle = pz;
+                isPuzzleSolved = state.getBoolean("saved_puzzle_solved", false);
+                isPuzzleFailed = state.getBoolean("saved_puzzle_failed", false);
+                game = new ChessGame();
+                game.loadFen(pz.fen);
+                chessBoardView.setGame(game);
+            }
+        }
         updateHomeAiSubtitle();
         updateUi();
     }
@@ -2302,6 +2234,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     protected void onPause() {
         super.onPause();
         stopCrownAnimation();
+        if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver() && gameMode != MODE_PUZZLE) {
+            SavedGameManager.saveGame(this, game, gameMode, humanSide, engineElo, chessBoardView.isFlipped());
+        }
     }
 
     @Override
@@ -2376,82 +2311,18 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     // ==========================================
-    // Firebase Authentication & Leaderboard Methods
+    // Local Player Profile Methods
     // ==========================================
 
-    private void setupAuth() {
-        AuthManager auth = AuthManager.getInstance();
-        auth.setupGoogleClient(this);
-        auth.setListener(new AuthManager.AuthListener() {
-            @Override
-            public void onAuthStateChanged(FirebaseUser user, PlayerProfile profile) {
-                mainHandler.post(() -> {
-                    if (user != null) {
-                        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-                        // Restore locally cached rating if network failed or on offline launch
-                        if (profile != null) {
-                            long cachedScore = p.getLong(KEY_PLAYER_RATING + "_" + user.getUid(), -1L);
-                            if (cachedScore >= 0L && profile.getCurrentSeasonScore() == PlayerProfile.DEFAULT_RATING && cachedScore != PlayerProfile.DEFAULT_RATING) {
-                                profile.setCurrentSeasonScore(Math.max(PlayerProfile.MIN_RATING, Math.min(PlayerProfile.MAX_RATING, cachedScore)));
-                            }
-                        }
-                        boolean isCompleted = (profile != null && profile.isProfileCompleted())
-                                || p.getBoolean(KEY_PROFILE_COMPLETED + "_" + user.getUid(), false);
-
-                        if (isLoggingOut) {
-                            isLoggingOut = false;
-                        }
-                        if (currentScreen == SCREEN_PROFILE_SETUP) {
-                            showScreen(SCREEN_HOME);
-                        }
-                        updateProfileUi(profile);
-                        refreshStatsUi();
-                        updatePuzzlesProgressUi();
-                        if (puzzleAdapter != null) {
-                            puzzleAdapter.notifyDataSetChanged();
-                        }
-                        applySettingsFromProfile(profile);
-                    } else {
-                        updateProfileUi(profile);
-                        refreshStatsUi();
-                        updatePuzzlesProgressUi();
-                        if (puzzleAdapter != null) {
-                            puzzleAdapter.notifyDataSetChanged();
-                        }
-                    }
-                    if (currentScreen == SCREEN_LEADERBOARD) {
-                        loadLeaderboard(false);
-                    }
-                });
-            }
-
-            @Override
-            public void onAuthError(String errorMessage) {
-                mainHandler.post(() -> Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_SHORT).show());
-            }
-        });
-        auth.checkAndAutoLogin(this);
-    }
-
-    private void startGoogleSignIn() {
-        PlayerProfile currentProfile = AuthManager.getInstance().getCurrentProfile();
-        if (currentProfile != null && !currentProfile.isGoogleAccount()) {
-            AuthManager.getInstance().backupGuestProfile(this, currentProfile);
+    private void setupLocalProfile() {
+        PlayerProfile profile = PlayerProfile.load(this);
+        updateProfileUi(profile);
+        refreshStatsUi();
+        updatePuzzlesProgressUi();
+        if (puzzleAdapter != null) {
+            puzzleAdapter.notifyDataSetChanged();
         }
-        Intent signInIntent = AuthManager.getInstance().getGoogleSignInIntent();
-        if (signInIntent != null) {
-            startActivityForResult(signInIntent, AuthManager.RC_GOOGLE_SIGN_IN);
-        } else {
-            Toast.makeText(this, "Google Sign-In is initializing...", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == AuthManager.RC_GOOGLE_SIGN_IN && data != null) {
-            AuthManager.getInstance().handleGoogleSignInResult(data, this);
-        }
+        applySettingsFromProfile(profile);
     }
 
     private void updateProfileUi(PlayerProfile profile) {
@@ -2461,39 +2332,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             tvHomeGreeting.setText("Welcome, " + profile.getDisplayName());
         }
         if (tvHomeUserStatus != null) {
-            String accType = profile.isGoogleAccount() ? "Google Account" : "Guest Account";
-            tvHomeUserStatus.setText(accType + " • " + profile.getCurrentSeasonScore() + " PTS");
-        }
-
-        // Update sticky rank profile bar as well
-        if (tvStickyUserName != null) {
-            tvStickyUserName.setText(profile.getDisplayName() + (profile.isGoogleAccount() ? " (Google)" : " (Guest)"));
-        }
-        if (tvStickyUserScore != null) {
-            tvStickyUserScore.setText(profile.getCurrentSeasonScore() + " PTS");
-        }
-        if (tvStickyUserStatus != null) {
-            tvStickyUserStatus.setText("Playing in Season " + profile.getCurrentSeasonId());
+            tvHomeUserStatus.setText(profile.getRating() + " ELO");
         }
 
         if (ivTopProfileAvatarIcon != null) {
             AvatarManager.loadAvatarIntoImageView(this, profile.getAvatarId(), ivTopProfileAvatarIcon, 72);
-        }
-
-        // Persist actual Elo rating and avatar locally in SharedPreferences for offline and restart safety
-        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
-        if (user != null) {
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-                    .putLong(KEY_PLAYER_RATING + "_" + user.getUid(), profile.getCurrentSeasonScore())
-                    .putString(KEY_PLAYER_AVATAR + "_" + user.getUid(), profile.getAvatarId())
-                    .apply();
-        } else {
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-                    .putString(KEY_PLAYER_AVATAR + "_guest", profile.getAvatarId())
-                    .apply();
-        }
-        if (!profile.isGoogleAccount()) {
-            AuthManager.getInstance().backupGuestProfile(this, profile);
         }
     }
 
@@ -2507,25 +2350,18 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_profile);
 
-        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
-        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String userUid = (user != null) ? user.getUid() : "guest";
+        PlayerProfile profile = PlayerProfile.load(this);
 
         // View bindings
         TextView btnClose = dialog.findViewById(R.id.btnCloseProfileDialog);
         FrameLayout btnAvatarContainer = dialog.findViewById(R.id.btnProfileDialogAvatarContainer);
         ImageView ivAvatar = dialog.findViewById(R.id.ivProfileDialogAvatar);
         TextView tvChangePhotoHint = dialog.findViewById(R.id.tvProfileDialogChangePhotoHint);
-        ImageView ivVerified = dialog.findViewById(R.id.ivProfileDialogVerified);
-        TextView tvAccountType = dialog.findViewById(R.id.tvProfileDialogAccountType);
         TextView tvScore = dialog.findViewById(R.id.tvProfileDialogScore);
-        TextView tvUid = dialog.findViewById(R.id.tvProfileDialogUid);
-        ImageButton btnCopyUid = dialog.findViewById(R.id.btnProfileDialogCopyUid);
 
-        String currentAvatarId = (profile != null && profile.getAvatarId() != null)
+        String currentAvatarId = (profile.getAvatarId() != null)
                 ? profile.getAvatarId()
-                : p.getString(KEY_PLAYER_AVATAR + "_" + userUid, AvatarManager.DEFAULT_AVATAR);
+                : AvatarManager.DEFAULT_AVATAR;
         final String[] activeAvatarId = new String[] { currentAvatarId };
 
         if (ivAvatar != null) {
@@ -2538,18 +2374,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 if (ivAvatar != null) {
                     AvatarManager.loadAvatarIntoImageView(MainActivity.this, selectedId, ivAvatar, 160);
                 }
-                // Persist immediately on avatar picker Save
-                p.edit().putString(KEY_PLAYER_AVATAR + "_" + userUid, selectedId).apply();
-                PlayerProfile currentP = AuthManager.getInstance().getCurrentProfile();
-                if (currentP != null) {
-                    currentP.setAvatarId(selectedId);
-                    updateProfileUi(currentP);
-                    if (!currentP.isGoogleAccount()) {
-                        AuthManager.getInstance().backupGuestProfile(MainActivity.this, currentP);
-                    } else {
-                        AuthManager.getInstance().saveProfile(currentP, null);
-                    }
-                }
+                profile.setAvatarId(selectedId);
+                profile.save(MainActivity.this);
+                updateProfileUi(profile);
             });
         };
 
@@ -2569,80 +2396,20 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         MaterialButton btnCancel = dialog.findViewById(R.id.btnProfileDialogCancel);
         MaterialButton btnSave = dialog.findViewById(R.id.btnProfileDialogSave);
-        LinearLayout layoutGoogle = dialog.findViewById(R.id.layoutProfileDialogGoogleLink);
-        MaterialButton btnLogout = dialog.findViewById(R.id.btnProfileDialogLogout);
 
-        View layoutUidCard = dialog.findViewById(R.id.layoutProfileDialogUidCard);
-        View layoutGuestNotice = dialog.findViewById(R.id.layoutProfileDialogGuestUidNotice);
-
-        boolean isGoogle = (profile != null && profile.isGoogleAccount()) || (user != null && !user.isAnonymous());
-        if (ivVerified != null) ivVerified.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
-        if (tvAccountType != null) {
-            tvAccountType.setText(isGoogle ? "Google Account" : "Guest Account");
-        }
         if (tvScore != null) {
-            long score = (profile != null) ? profile.getCurrentSeasonScore() : PlayerProfile.DEFAULT_RATING;
-            String season = (profile != null && profile.getCurrentSeasonId() != null) ? profile.getCurrentSeasonId() : SeasonManager.getCurrentSeasonId();
-            tvScore.setText(score + " PTS • Season " + season);
+            tvScore.setText(profile.getRating() + " ELO");
         }
 
-        if (layoutGoogle != null) layoutGoogle.setVisibility(isGoogle ? View.GONE : View.VISIBLE);
-        if (btnLogout != null) btnLogout.setVisibility(isGoogle ? View.VISIBLE : View.GONE);
-
-        // 1. UID handling: ONLY for verified Google accounts. Strictly never generated for Guest accounts!
-        if (isGoogle && user != null) {
-            String assignedUid = null;
-            if (profile != null && profile.getPlayerUid() != null && profile.getPlayerUid().length() == 10) {
-                assignedUid = profile.getPlayerUid();
-            }
-            if (assignedUid == null || assignedUid.isEmpty()) {
-                assignedUid = p.getString(KEY_PLAYER_UID + "_" + user.getUid(), null);
-            }
-            if (assignedUid == null || assignedUid.length() != 10) {
-                assignedUid = PlayerProfile.generate10DigitNumericUidForGoogleUser(user.getUid());
-                p.edit().putString(KEY_PLAYER_UID + "_" + user.getUid(), assignedUid).apply();
-                if (profile != null) {
-                    profile.setPlayerUid(assignedUid);
-                }
-            }
-
-            if (tvUid != null) {
-                tvUid.setText(assignedUid);
-            }
-            if (layoutUidCard != null) layoutUidCard.setVisibility(View.VISIBLE);
-            if (layoutGuestNotice != null) layoutGuestNotice.setVisibility(View.GONE);
-
-            final String finalUid = assignedUid;
-            if (btnCopyUid != null) {
-                btnCopyUid.setOnClickListener(v -> {
-                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Player UID", finalUid));
-                        Toast.makeText(this, "Player UID copied: " + finalUid, Toast.LENGTH_SHORT).show();
-                    }
-                });
-            }
-        } else {
-            // Guest Account: Strictly no UID is generated or displayed
-            if (layoutUidCard != null) layoutUidCard.setVisibility(View.GONE);
-            if (layoutGuestNotice != null) layoutGuestNotice.setVisibility(View.VISIBLE);
-        }
-
-        // 3. Setup Dropdown Adapters
+        // Setup Dropdown Adapters
         ArrayAdapter<String> countryAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, CountryData.COUNTRIES);
         if (actvCountry != null) actvCountry.setAdapter(countryAdapter);
 
         ArrayAdapter<String> levelAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, PlayerProfile.CHESS_LEVELS);
         if (actvChessLevel != null) actvChessLevel.setAdapter(levelAdapter);
 
-        // 4. Pre-fill Fields
-        String currentName = (profile != null && profile.getDisplayName() != null) ? profile.getDisplayName() : "";
-        if (currentName.isEmpty() && user != null && user.getDisplayName() != null) {
-            currentName = user.getDisplayName().trim();
-        }
-        if (currentName.isEmpty()) {
-            currentName = p.getString(KEY_PLAYER_NAME + "_" + userUid, "Guest");
-        }
+        // Pre-fill Fields
+        String currentName = (profile.getDisplayName() != null) ? profile.getDisplayName() : "";
         if (etName != null) {
             etName.setText(currentName);
         }
@@ -2650,23 +2417,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             tilName.setSuffixText(currentName.length() + "/30");
         }
 
-        String currentCountry = (profile != null && profile.getCountry() != null) ? profile.getCountry() : "";
-        if (currentCountry.isEmpty()) {
-            currentCountry = p.getString(KEY_PLAYER_COUNTRY + "_" + userUid, "");
-        }
+        String currentCountry = (profile.getCountry() != null) ? profile.getCountry() : "";
         if (actvCountry != null && !currentCountry.isEmpty()) {
             actvCountry.setText(currentCountry, false);
         }
 
-        String currentLevel = (profile != null && profile.getChessLevel() != null) ? profile.getChessLevel() : "";
-        if (currentLevel.isEmpty()) {
-            currentLevel = p.getString(KEY_PLAYER_LEVEL + "_" + userUid, "");
-        }
+        String currentLevel = (profile.getChessLevel() != null) ? profile.getChessLevel() : "";
         if (actvChessLevel != null && !currentLevel.isEmpty()) {
             actvChessLevel.setText(currentLevel, false);
         }
 
-        // Text change clears errors and dynamically updates character counter inside the input box
         if (etName != null) {
             etName.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -2693,11 +2453,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             });
         }
 
-        // Cancel / Close without saving any changes
         if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
         if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
 
-        // Save Profile Action
         if (btnSave != null) {
             btnSave.setOnClickListener(v -> {
                 String name = (etName != null && etName.getText() != null) ? etName.getText().toString().trim() : "";
@@ -2754,67 +2512,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                 }
                 if (tilChessLevel != null) tilChessLevel.setError(null);
 
-                // Update PlayerProfile (UID is strictly NOT modified by user edits)
-                PlayerProfile currentProfile = AuthManager.getInstance().getCurrentProfile();
-                if (currentProfile == null) {
-                    currentProfile = new PlayerProfile(userUid, name, isGoogle ? PlayerProfile.ACCOUNT_TYPE_GOOGLE : PlayerProfile.ACCOUNT_TYPE_GUEST);
-                }
-                currentProfile.setDisplayName(name);
-                currentProfile.setCountry(country);
-                currentProfile.setChessLevel(level);
-                currentProfile.setAvatarId(activeAvatarId[0]);
-                currentProfile.setProfileCompleted(true);
+                profile.setDisplayName(name);
+                profile.setCountry(country);
+                profile.setChessLevel(level);
+                profile.setAvatarId(activeAvatarId[0]);
+                profile.setProfileCompleted(true);
+                profile.save(MainActivity.this);
 
-                // Persist locally
-                SharedPreferences.Editor editor = p.edit()
-                        .putBoolean(KEY_PROFILE_COMPLETED + "_" + userUid, true)
-                        .putString(KEY_PLAYER_NAME + "_" + userUid, name)
-                        .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
-                        .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
-                        .putString(KEY_PLAYER_AVATAR + "_" + userUid, activeAvatarId[0]);
-
-                if (isGoogle && user != null) {
-                    String existingUid = currentProfile.getPlayerUid();
-                    if (existingUid != null && existingUid.length() == 10) {
-                        editor.putString(KEY_PLAYER_UID + "_" + user.getUid(), existingUid);
-                    }
-                }
-                editor.apply();
-
-                if (!currentProfile.isGoogleAccount()) {
-                    AuthManager.getInstance().backupGuestProfile(MainActivity.this, currentProfile);
-                } else {
-                    // Persist to Cloud Firestore via AuthManager (Google accounts only)
-                    AuthManager.getInstance().saveProfile(currentProfile, new AuthManager.ProfileCallback() {
-                        @Override
-                        public void onSuccess(PlayerProfile savedProfile) {
-                            mainHandler.post(() -> updateProfileUi(savedProfile));
-                        }
-
-                        @Override
-                        public void onFailure(Exception e) {
-                            // Local cache already updated, quiet offline fallback
-                        }
-                    });
-                }
-
-                updateProfileUi(currentProfile);
+                updateProfileUi(profile);
                 Toast.makeText(MainActivity.this, "Profile updated successfully!", Toast.LENGTH_SHORT).show();
                 dialog.dismiss();
-            });
-        }
-
-        if (layoutGoogle != null) {
-            layoutGoogle.setOnClickListener(v -> {
-                dialog.dismiss();
-                startGoogleSignIn();
-            });
-        }
-
-        if (btnLogout != null) {
-            btnLogout.setOnClickListener(v -> {
-                dialog.dismiss();
-                showLogoutDialog();
             });
         }
 
@@ -2890,72 +2597,39 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     // Player Profile Setup Screen Logic
     // ==========================================
 
-    private void prepareProfileSetupScreen(FirebaseUser user, PlayerProfile profile) {
-        if (user == null) return;
-        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String userUid = user.getUid();
-
-        // 1. Unique 10-digit numeric UID generation & preservation
-        String assignedUid = null;
-        if (profile != null && profile.getPlayerUid() != null && profile.getPlayerUid().length() == 10) {
-            assignedUid = profile.getPlayerUid();
-        }
-        if (assignedUid == null || assignedUid.isEmpty()) {
-            assignedUid = p.getString(KEY_PLAYER_UID + "_" + userUid, null);
-        }
-        if (user != null && !user.isAnonymous()) {
-            if (assignedUid == null || assignedUid.length() != 10) {
-                assignedUid = PlayerProfile.generate10DigitNumericUidForGoogleUser(userUid);
-                p.edit().putString(KEY_PLAYER_UID + "_" + userUid, assignedUid).apply();
-                if (profile != null) {
-                    profile.setPlayerUid(assignedUid);
-                }
-            }
-            tvSetupPlayerUid.setText(assignedUid);
-        } else {
-            tvSetupPlayerUid.setText("Google Account Required");
+    private void prepareProfileSetupScreen(PlayerProfile profile) {
+        if (profile == null) {
+            profile = PlayerProfile.load(this);
         }
 
-        // 2. Pre-fill Name (Preserves any typed text, or pre-fills from Google/Profile)
+        // Setup dropdown adapters if not already attached
+        ArrayAdapter<String> countryAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, CountryData.COUNTRIES);
+        if (actvSetupCountry != null) actvSetupCountry.setAdapter(countryAdapter);
+
+        ArrayAdapter<String> levelAdapter = new ArrayAdapter<>(this, R.layout.item_dropdown, PlayerProfile.CHESS_LEVELS);
+        if (actvSetupChessLevel != null) actvSetupChessLevel.setAdapter(levelAdapter);
+
+        // Pre-fill Name
         String currentTyped = (etSetupPlayerName.getText() != null) ? etSetupPlayerName.getText().toString().trim() : "";
         if (currentTyped.isEmpty()) {
-            String defaultName = "";
-            if (user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty()) {
-                defaultName = user.getDisplayName().trim();
-            } else if (profile != null && profile.getDisplayName() != null && !profile.getDisplayName().startsWith("Guest #")) {
-                defaultName = profile.getDisplayName();
-            } else {
-                defaultName = p.getString(KEY_PLAYER_NAME + "_" + userUid, "");
-            }
+            String defaultName = (profile.getDisplayName() != null && !profile.getDisplayName().isEmpty())
+                    ? profile.getDisplayName()
+                    : "";
             if (!defaultName.isEmpty()) {
                 etSetupPlayerName.setText(defaultName);
             }
         }
 
-        // 3. Pre-fill Country
+        // Pre-fill Country
         String currentCountry = (actvSetupCountry.getText() != null) ? actvSetupCountry.getText().toString().trim() : "";
-        if (currentCountry.isEmpty()) {
-            if (profile != null && profile.getCountry() != null && !profile.getCountry().isEmpty()) {
-                actvSetupCountry.setText(profile.getCountry(), false);
-            } else {
-                String savedCountry = p.getString(KEY_PLAYER_COUNTRY + "_" + userUid, "");
-                if (!savedCountry.isEmpty()) {
-                    actvSetupCountry.setText(savedCountry, false);
-                }
-            }
+        if (currentCountry.isEmpty() && profile.getCountry() != null && !profile.getCountry().isEmpty()) {
+            actvSetupCountry.setText(profile.getCountry(), false);
         }
 
-        // 4. Pre-fill Chess Level
+        // Pre-fill Chess Level
         String currentLevel = (actvSetupChessLevel.getText() != null) ? actvSetupChessLevel.getText().toString().trim() : "";
-        if (currentLevel.isEmpty()) {
-            if (profile != null && profile.getChessLevel() != null && !profile.getChessLevel().isEmpty()) {
-                actvSetupChessLevel.setText(profile.getChessLevel(), false);
-            } else {
-                String savedLevel = p.getString(KEY_PLAYER_LEVEL + "_" + userUid, "");
-                if (!savedLevel.isEmpty()) {
-                    actvSetupChessLevel.setText(savedLevel, false);
-                }
-            }
+        if (currentLevel.isEmpty() && profile.getChessLevel() != null && !profile.getChessLevel().isEmpty()) {
+            actvSetupChessLevel.setText(profile.getChessLevel(), false);
         }
     }
 
@@ -3011,83 +2685,20 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         progressSaveProfile.setVisibility(View.VISIBLE);
         layoutSetupError.setVisibility(View.GONE);
 
-        FirebaseUser user = AuthManager.getInstance().getCurrentUser();
-        PlayerProfile profile = AuthManager.getInstance().getCurrentProfile();
-        String userUid = (user != null) ? user.getUid() : "guest";
-
-        if (profile == null) {
-            profile = new PlayerProfile(userUid, name, (user != null && !user.isAnonymous()) ? PlayerProfile.ACCOUNT_TYPE_GOOGLE : PlayerProfile.ACCOUNT_TYPE_GUEST);
-        }
-
-        if (profile.isGoogleAccount()) {
-            String numericUid = tvSetupPlayerUid.getText().toString().trim();
-            if (numericUid.length() == 10 && numericUid.matches("\\d{10}")) {
-                profile.setPlayerUid(numericUid);
-            }
-        } else {
-            profile.setPlayerUid("");
-        }
+        PlayerProfile profile = PlayerProfile.load(this);
         profile.setDisplayName(name);
         profile.setCountry(country);
         profile.setChessLevel(level);
         profile.setProfileCompleted(true);
-        SharedPreferences p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String savedAvatar = p.getString(KEY_PLAYER_AVATAR + "_" + userUid, profile.getAvatarId());
-        profile.setAvatarId(savedAvatar);
+        profile.save(this);
 
-        // Persist locally in SharedPreferences immediately (protects against app restart or network drop)
-        p.edit()
-                .putBoolean(KEY_PROFILE_COMPLETED + "_" + userUid, true)
-                .putString(KEY_PLAYER_UID + "_" + userUid, profile.getPlayerUid())
-                .putString(KEY_PLAYER_NAME + "_" + userUid, name)
-                .putString(KEY_PLAYER_COUNTRY + "_" + userUid, country)
-                .putString(KEY_PLAYER_LEVEL + "_" + userUid, level)
-                .putString(KEY_PLAYER_AVATAR + "_" + userUid, profile.getAvatarId())
-                .putLong(KEY_PLAYER_RATING + "_" + userUid, profile.getCurrentSeasonScore())
-                .apply();
-
-        if (!profile.isGoogleAccount()) {
-            AuthManager.getInstance().backupGuestProfile(this, profile);
-            isSavingProfile = false;
-            btnSaveProfile.setEnabled(true);
-            btnSaveProfile.setText("Save & Continue");
-            progressSaveProfile.setVisibility(View.GONE);
-            Toast.makeText(MainActivity.this, "Profile set up successfully!", Toast.LENGTH_SHORT).show();
-            updateProfileUi(profile);
-            showScreen(SCREEN_HOME);
-            return;
-        }
-
-        // Persist to Cloud Firestore via AuthManager (Google Accounts only)
-        final PlayerProfile profileToSave = profile;
-        AuthManager.getInstance().saveProfile(profileToSave, new AuthManager.ProfileCallback() {
-            @Override
-            public void onSuccess(PlayerProfile savedProfile) {
-                mainHandler.post(() -> {
-                    isSavingProfile = false;
-                    btnSaveProfile.setEnabled(true);
-                    btnSaveProfile.setText("Save & Continue");
-                    progressSaveProfile.setVisibility(View.GONE);
-                    Toast.makeText(MainActivity.this, "Profile set up successfully!", Toast.LENGTH_SHORT).show();
-                    updateProfileUi(savedProfile);
-                    showScreen(SCREEN_HOME);
-                });
-            }
-
-            @Override
-            public void onFailure(Exception e) {
-                mainHandler.post(() -> {
-                    isSavingProfile = false;
-                    btnSaveProfile.setEnabled(true);
-                    btnSaveProfile.setText("Save & Continue");
-                    progressSaveProfile.setVisibility(View.GONE);
-                    // Local persistence succeeded, proceed and sync when connectivity returns
-                    Toast.makeText(MainActivity.this, "Profile saved locally! Cloud sync pending.", Toast.LENGTH_SHORT).show();
-                    updateProfileUi(profileToSave);
-                    showScreen(SCREEN_HOME);
-                });
-            }
-        });
+        isSavingProfile = false;
+        btnSaveProfile.setEnabled(true);
+        btnSaveProfile.setText("Save & Continue");
+        progressSaveProfile.setVisibility(View.GONE);
+        Toast.makeText(MainActivity.this, "Profile set up successfully!", Toast.LENGTH_SHORT).show();
+        updateProfileUi(profile);
+        showScreen(SCREEN_HOME);
     }
 
     private void showSetupError(String message) {
@@ -3167,139 +2778,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
     }
 
-    private void loadLeaderboard(boolean forceRefresh) {
-        progressLeaderboard.setVisibility(View.VISIBLE);
-        layoutLeaderboardError.setVisibility(View.GONE);
-        layoutLeaderboardEmpty.setVisibility(View.GONE);
 
-        String seasonId = SeasonManager.getCurrentSeasonId();
-        tvLeaderboardSeasonTitle.setText("Season " + seasonId + " Top 100");
-
-        PlayerProfile currentProfile = AuthManager.getInstance().getCurrentProfile();
-        String currentUid = (currentProfile != null) ? currentProfile.getUid() : "";
-
-        LeaderboardRepository.getInstance(this).getTop100Leaderboard(forceRefresh, new LeaderboardRepository.LeaderboardCallback() {
-            @Override
-            public void onSuccess(List<PlayerProfile> players, boolean isFromCache) {
-                mainHandler.post(() -> {
-                    progressLeaderboard.setVisibility(View.GONE);
-
-                    if (players == null || players.isEmpty()) {
-                        layoutLeaderboardEmpty.setVisibility(View.VISIBLE);
-                        rvLeaderboard.setVisibility(View.GONE);
-                        if (currentProfile != null && currentProfile.isGoogleAccount()) {
-                            tvStickyUserRank.setText("--");
-                            tvStickyUserName.setText(currentProfile.getDisplayName());
-                            tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
-                            tvStickyUserStatus.setText("UID: " + currentProfile.getPlayerUid() + " • Season " + currentProfile.getCurrentSeasonId());
-                        } else {
-                            tvStickyUserRank.setText("--");
-                            if (currentProfile != null) {
-                                tvStickyUserName.setText(currentProfile.getDisplayName() + " (Guest)");
-                                tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
-                            } else {
-                                tvStickyUserName.setText("Guest");
-                                tvStickyUserScore.setText("250 PTS");
-                            }
-                            tvStickyUserStatus.setText("Guest Mode • Sign in with Google to enter Leaderboard");
-                        }
-                    } else {
-                        rvLeaderboard.setVisibility(View.VISIBLE);
-                        leaderboardAdapter.setData(players, currentUid);
-
-                        // Find current player's rank in Top 100
-                        if (currentProfile != null && currentProfile.isGoogleAccount()) {
-                            int userRank = -1;
-                            for (int i = 0; i < players.size(); i++) {
-                                PlayerProfile p = players.get(i);
-                                if (p.getUid().equals(currentUid) ||
-                                        (currentProfile.getPlayerUid() != null && !currentProfile.getPlayerUid().isEmpty()
-                                                && currentProfile.getPlayerUid().equals(p.getPlayerUid()))) {
-                                    userRank = i + 1;
-                                    break;
-                                }
-                            }
-
-                            if (userRank != -1) {
-                                tvStickyUserRank.setText("#" + userRank);
-                            } else {
-                                tvStickyUserRank.setText(">100");
-                            }
-                            tvStickyUserName.setText(currentProfile.getDisplayName());
-                            tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
-                            tvStickyUserStatus.setText("UID: " + currentProfile.getPlayerUid() + " • Season " + currentProfile.getCurrentSeasonId());
-                        } else {
-                            tvStickyUserRank.setText("--");
-                            if (currentProfile != null) {
-                                tvStickyUserName.setText(currentProfile.getDisplayName() + " (Guest)");
-                                tvStickyUserScore.setText(currentProfile.getCurrentSeasonScore() + " PTS");
-                            } else {
-                                tvStickyUserName.setText("Guest");
-                                tvStickyUserScore.setText("250 PTS");
-                            }
-                            tvStickyUserStatus.setText("Guest Mode • Sign in with Google to enter Leaderboard");
-                        }
-                    }
-
-                    if (isFromCache) {
-                        tvLeaderboardCutoffNotice.setText("Cached • 5:00 AM IST Daily Lazy Refresh");
-                    } else {
-                        tvLeaderboardCutoffNotice.setText("Live Updated • Refreshed at 5:00 AM IST");
-                    }
-                });
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                mainHandler.post(() -> {
-                    progressLeaderboard.setVisibility(View.GONE);
-                    rvLeaderboard.setVisibility(View.GONE);
-                    layoutLeaderboardError.setVisibility(View.VISIBLE);
-                    if (errorMessage != null && errorMessage.contains("FAILED_PRECONDITION") && errorMessage.contains("index")) {
-                        tvLeaderboardError.setText("Leaderboard index is building in Firebase.\nPlease tap Retry in a few seconds.");
-                    } else {
-                        tvLeaderboardError.setText(errorMessage != null ? errorMessage : "Could not load leaderboard");
-                    }
-                });
-            }
-        });
-    }
-
-    private void showLogoutDialog() {
-        if (isFinishing() || isDestroyed()) return;
-        Dialog dialog = new Dialog(this);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setContentView(R.layout.dialog_logout);
-
-        TextView tvTitle = dialog.findViewById(R.id.tvLogoutTitle);
-        TextView tvMsg = dialog.findViewById(R.id.tvLogoutMessage);
-        TextView btnClose = dialog.findViewById(R.id.btnCloseLogout);
-        if (btnClose != null) {
-            btnClose.setOnClickListener(v -> dialog.dismiss());
-        }
-        MaterialButton btnCancel = dialog.findViewById(R.id.btnCancelLogout);
-        MaterialButton btnConfirm = dialog.findViewById(R.id.btnConfirmLogout);
-
-        btnCancel.setOnClickListener(v -> dialog.dismiss());
-        btnConfirm.setOnClickListener(v -> {
-            dialog.dismiss();
-            isLoggingOut = true;
-            AuthManager.getInstance().signOut(MainActivity.this, () -> {
-                mainHandler.post(() -> {
-                    showScreen(SCREEN_HOME);
-                    isLoggingOut = false;
-                    updatePuzzlesProgressUi();
-                    if (puzzleAdapter != null) {
-                        puzzleAdapter.notifyDataSetChanged();
-                    }
-                    refreshStatsUi();
-                    Toast.makeText(MainActivity.this, "Switched to Guest Account", Toast.LENGTH_SHORT).show();
-                });
-            });
-        });
-
-        showCustomDialog(dialog);
-    }
 
     private void showConfirmExitGameDialog() {
         if (isFinishing() || isDestroyed()) return;

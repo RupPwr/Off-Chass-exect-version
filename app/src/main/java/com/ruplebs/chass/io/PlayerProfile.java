@@ -1,16 +1,42 @@
 package com.ruplebs.chass.io;
 
-import java.util.HashMap;
-import java.util.Map;
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * Clean data model representing a player profile stored in Cloud Firestore under 'players/{uid}'.
- * Designed for strict type-safety, backward compatibility, and zero crashes.
+ * Local data model representing the player profile stored entirely on device in SharedPreferences.
+ * 100% offline, privacy-focused, zero network or cloud dependencies.
  */
 public class PlayerProfile {
 
-    public static final String ACCOUNT_TYPE_GUEST = "guest";
-    public static final String ACCOUNT_TYPE_GOOGLE = "google";
+    public static final String PREFS_NAME = "chass_prefs";
+
+    // Primary local SharedPreferences keys
+    public static final String KEY_PLAYER_NAME = "player_name";
+    public static final String KEY_PLAYER_AVATAR = "player_avatar";
+    public static final String KEY_PLAYER_COUNTRY = "player_country";
+    public static final String KEY_PLAYER_LEVEL = "player_level";
+    public static final String KEY_PLAYER_RATING = "player_elo_rating";
+    public static final String KEY_PROFILE_COMPLETED = "profile_completed";
+    public static final String KEY_STAT_WINS = "stat_wins";
+    public static final String KEY_STAT_LOSSES = "stat_losses";
+    public static final String KEY_STAT_DRAWS = "stat_draws";
+    public static final String KEY_STAT_PLAYED = "stat_played";
+
+    // Backward-compatible guest backup keys from earlier versions
+    public static final String PREF_GUEST_NAME = "guest_backup_name";
+    public static final String PREF_GUEST_AVATAR = "guest_backup_avatar";
+    public static final String PREF_GUEST_COUNTRY = "guest_backup_country";
+    public static final String PREF_GUEST_LEVEL = "guest_backup_level";
+    public static final String PREF_GUEST_RATING = "guest_backup_rating";
+    public static final String PREF_GUEST_WINS = "guest_backup_wins";
+    public static final String PREF_GUEST_LOSSES = "guest_backup_losses";
+    public static final String PREF_GUEST_DRAWS = "guest_backup_draws";
+    public static final String PREF_GUEST_COMPLETED = "guest_backup_completed";
 
     public static final String[] CHESS_LEVELS = new String[] {
             "New to Chess",
@@ -21,32 +47,27 @@ public class PlayerProfile {
             "Advanced",
             "Expert"
     };
+
     public static final long MIN_RATING = 0L;
     public static final long MAX_RATING = 2100L;
     public static final long DEFAULT_RATING = 250L;
 
-    private String uid;
     private String displayName;
-    private String accountType; // "guest" or "google"
-    private String playerUid;   // 10-digit numeric UID as String (e.g. "0123456789")
+    private String avatarId;
     private String country;
     private String chessLevel;
     private boolean profileCompleted;
-    private long createdAt;
-    private long updatedAt;
-    private String currentSeasonId;
-    private long currentSeasonScore;
+    private long rating;
     private int totalWins;
     private int totalLosses;
     private int totalDraws;
-    private String avatarId;
 
-    // Puzzle progression fields (Cloud Synced)
+    // Puzzle progression fields
     private int unlockedPuzzleLevel;
     private int completedPuzzleCount;
-    private java.util.List<Integer> solvedPuzzles;
+    private List<Integer> solvedPuzzles;
 
-    // Account settings fields (Cloud Synced)
+    // Local settings
     private boolean soundEnabled;
     private boolean hapticEnabled;
     private int boardThemeIndex;
@@ -59,24 +80,18 @@ public class PlayerProfile {
     private boolean alwaysPromoteToQueen;
 
     public PlayerProfile() {
-        this.uid = "";
-        this.displayName = "Guest";
-        this.accountType = ACCOUNT_TYPE_GUEST;
-        this.playerUid = "";
+        this.displayName = "Player";
         this.avatarId = AvatarManager.DEFAULT_AVATAR;
-        this.country = "";
-        this.chessLevel = "";
+        this.country = "India";
+        this.chessLevel = "Beginner";
         this.profileCompleted = false;
-        this.createdAt = System.currentTimeMillis();
-        this.updatedAt = System.currentTimeMillis();
-        this.currentSeasonId = SeasonManager.getCurrentSeasonId();
-        this.currentSeasonScore = DEFAULT_RATING;
+        this.rating = DEFAULT_RATING;
         this.totalWins = 0;
         this.totalLosses = 0;
         this.totalDraws = 0;
         this.unlockedPuzzleLevel = 1;
         this.completedPuzzleCount = 0;
-        this.solvedPuzzles = new java.util.ArrayList<>();
+        this.solvedPuzzles = new ArrayList<>();
         this.soundEnabled = true;
         this.hapticEnabled = true;
         this.boardThemeIndex = 0;
@@ -89,243 +104,185 @@ public class PlayerProfile {
         this.alwaysPromoteToQueen = false;
     }
 
-    public PlayerProfile(String uid, String displayName, String accountType) {
-        this.uid = (uid != null) ? uid : "";
-        String name = (displayName != null && !displayName.trim().isEmpty()) ? displayName.trim() : "Guest";
-        // Enforce max length to match Firestore security rules (max 50 chars)
-        this.displayName = (name.length() > 50) ? name.substring(0, 50) : name;
-        this.accountType = (accountType != null) ? accountType : ACCOUNT_TYPE_GUEST;
-        this.playerUid = "";
-        this.avatarId = AvatarManager.DEFAULT_AVATAR;
-        this.country = "";
-        this.chessLevel = "";
-        this.profileCompleted = false;
-        this.createdAt = System.currentTimeMillis();
-        this.updatedAt = System.currentTimeMillis();
-        this.currentSeasonId = SeasonManager.getCurrentSeasonId();
-        this.currentSeasonScore = DEFAULT_RATING;
-        this.totalWins = 0;
-        this.totalLosses = 0;
-        this.totalDraws = 0;
-        this.unlockedPuzzleLevel = 1;
-        this.completedPuzzleCount = 0;
-        this.solvedPuzzles = new java.util.ArrayList<>();
-        this.soundEnabled = true;
-        this.hapticEnabled = true;
-        this.boardThemeIndex = 0;
-        this.pieceThemeIndex = 0;
-        this.animationsEnabled = true;
-        this.highlightLastMove = true;
-        this.showLegalMoveDots = true;
-        this.showCoordinates = true;
-        this.checkIndicator = true;
-        this.alwaysPromoteToQueen = false;
+    public PlayerProfile(String displayName) {
+        this();
+        setDisplayName(displayName);
     }
 
     /**
-     * Generates a unique, cryptographically strong 10-digit numeric UID as a String.
-     * Preserves leading zeroes (e.g. "0847291839") without numeric truncation.
+     * Calculates the match points delta from the player's rating and the selected AI difficulty.
+     * Each 100-Elo difficulty step adds 2 points to wins, increases the loss penalty gradually
+     * from 5 to 74 points, and adds 1 point to draws.
+     * Result is clamped so the player rating remains strictly within [MIN_RATING, MAX_RATING].
      */
-    public static String generate10DigitNumericUid() {
-        java.security.SecureRandom random = new java.security.SecureRandom();
-        StringBuilder sb = new StringBuilder(10);
-        for (int i = 0; i < 10; i++) {
-            sb.append(random.nextInt(10));
-        }
-        return sb.toString();
-    }
+    public static int calculateEloDelta(long playerRating, int opponentElo, boolean isWin, boolean isDraw) {
+        long rA = Math.max(MIN_RATING, Math.min(MAX_RATING, playerRating));
+        long rB = Math.max(100L, Math.min(MAX_RATING, opponentElo));
+        int difficultyLevel = (int) (Math.round(rB / 100.0) * 100);
+        difficultyLevel = Math.max(100, Math.min((int) MAX_RATING, difficultyLevel));
+        int levelSteps = (difficultyLevel - 100) / 100;
 
-    /**
-     * Deterministically generates a permanent 10-digit numeric UID for a verified Google account.
-     * Uses SHA-256 hashing on the immutable Firebase/Google user ID so that the same account
-     * resolves to the exact same 10-digit UID across all devices and app reinstalls without collisions.
-     */
-    public static String generate10DigitNumericUidForGoogleUser(String googleUid) {
-        if (googleUid == null || googleUid.trim().isEmpty()) {
-            return "";
-        }
-        try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(googleUid.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            long hash = 0;
-            for (int i = 0; i < 8; i++) {
-                hash = (hash << 8) | (digest[i] & 0xFFL);
-            }
-            long positiveVal = Math.abs(hash);
-            long tenDigits = positiveVal % 10000000000L;
-            return String.format(java.util.Locale.US, "%010d", tenDigits);
-        } catch (Exception e) {
-            return generate10DigitNumericUid();
-        }
-    }
-
-    public Map<String, Object> toMap() {
-        Map<String, Object> map = new HashMap<>();
-        map.put("uid", uid);
-        map.put("displayName", displayName);
-        map.put("accountType", accountType);
-        map.put("playerUid", playerUid);
-        map.put("country", country);
-        map.put("chessLevel", chessLevel);
-        map.put("profileCompleted", profileCompleted);
-        map.put("createdAt", createdAt);
-        map.put("updatedAt", updatedAt);
-        map.put("currentSeasonId", currentSeasonId);
-        map.put("currentSeasonScore", currentSeasonScore);
-        map.put("totalWins", totalWins);
-        map.put("totalLosses", totalLosses);
-        map.put("totalDraws", totalDraws);
-        map.put("avatarId", getAvatarId());
-
-        // Puzzle progress
-        map.put("unlockedPuzzleLevel", Math.max(1, Math.min(100, unlockedPuzzleLevel)));
-        map.put("completedPuzzleCount", Math.max(0, Math.min(100, completedPuzzleCount)));
-        map.put("solvedPuzzles", solvedPuzzles != null ? new java.util.ArrayList<>(solvedPuzzles) : new java.util.ArrayList<>());
-
-        // Account settings
-        map.put("soundEnabled", soundEnabled);
-        map.put("hapticEnabled", hapticEnabled);
-        map.put("boardThemeIndex", boardThemeIndex);
-        map.put("pieceThemeIndex", pieceThemeIndex);
-        map.put("animationsEnabled", animationsEnabled);
-        map.put("highlightLastMove", highlightLastMove);
-        map.put("showLegalMoveDots", showLegalMoveDots);
-        map.put("showCoordinates", showCoordinates);
-        map.put("checkIndicator", checkIndicator);
-        map.put("alwaysPromoteToQueen", alwaysPromoteToQueen);
-
-        return map;
-    }
-
-    public static PlayerProfile fromMap(String docId, Map<String, Object> map) {
-        if (map == null) return new PlayerProfile(docId, "Guest", ACCOUNT_TYPE_GUEST);
-
-        PlayerProfile profile = new PlayerProfile();
-        profile.uid = (map.get("uid") != null) ? String.valueOf(map.get("uid")) : docId;
-
-        Object nameObj = map.get("displayName");
-        profile.displayName = (nameObj != null) ? String.valueOf(nameObj) : "Guest";
-
-        Object typeObj = map.get("accountType");
-        profile.accountType = (typeObj != null) ? String.valueOf(typeObj) : ACCOUNT_TYPE_GUEST;
-
-        profile.createdAt = getLongValue(map.get("createdAt"), System.currentTimeMillis());
-        profile.updatedAt = getLongValue(map.get("updatedAt"), System.currentTimeMillis());
-
-        Object pUidObj = map.get("playerUid");
-        profile.playerUid = (pUidObj != null) ? String.valueOf(pUidObj) : "";
-
-        Object avatarObj = map.get("avatarId");
-        profile.avatarId = (avatarObj != null) ? AvatarManager.sanitizeAvatarId(String.valueOf(avatarObj)) : AvatarManager.DEFAULT_AVATAR;
-
-        Object countryObj = map.get("country");
-        profile.country = (countryObj != null) ? String.valueOf(countryObj) : "";
-
-        Object levelObj = map.get("chessLevel");
-        profile.chessLevel = (levelObj != null) ? String.valueOf(levelObj) : "";
-
-        Object completedObj = map.get("profileCompleted");
-        if (completedObj instanceof Boolean) {
-            profile.profileCompleted = (Boolean) completedObj;
-        } else if (completedObj != null) {
-            profile.profileCompleted = Boolean.parseBoolean(String.valueOf(completedObj));
+        int delta;
+        if (isWin) {
+            delta = 3 + 2 * levelSteps;
+        } else if (isDraw) {
+            delta = 1 + levelSteps;
         } else {
-            profile.profileCompleted = false;
+            int lossPenalty = 5 + (69 * levelSteps + 10) / 20;
+            delta = -lossPenalty;
         }
 
-        Object seasonObj = map.get("currentSeasonId");
-        profile.currentSeasonId = (seasonObj != null) ? String.valueOf(seasonObj) : SeasonManager.getCurrentSeasonId();
+        long target = rA + delta;
+        if (target > MAX_RATING) {
+            delta = (int) (MAX_RATING - rA);
+        } else if (target < MIN_RATING) {
+            delta = (int) (MIN_RATING - rA);
+        }
 
-        long rawScore = getLongValue(map.get("currentSeasonScore"), DEFAULT_RATING);
-        profile.currentSeasonScore = Math.max(MIN_RATING, Math.min(MAX_RATING, rawScore));
-        profile.totalWins = (int) getLongValue(map.get("totalWins"), 0L);
-        profile.totalLosses = (int) getLongValue(map.get("totalLosses"), 0L);
-        profile.totalDraws = (int) getLongValue(map.get("totalDraws"), 0L);
+        return delta;
+    }
 
-        // Parse puzzle progression
-        int unlocked = (int) getLongValue(map.get("unlockedPuzzleLevel"), 1L);
-        profile.unlockedPuzzleLevel = Math.max(1, Math.min(100, unlocked));
-        profile.completedPuzzleCount = (int) getLongValue(map.get("completedPuzzleCount"), 0L);
+    /**
+     * Loads the player profile from local SharedPreferences.
+     * Maintains full backward compatibility with previously stored guest backup keys.
+     */
+    public static PlayerProfile load(Context context) {
+        PlayerProfile profile = new PlayerProfile();
+        if (context == null) return profile;
 
-        java.util.List<Integer> solvedList = new java.util.ArrayList<>();
-        Object solvedObj = map.get("solvedPuzzles");
-        if (solvedObj instanceof java.util.List<?>) {
-            for (Object item : (java.util.List<?>) solvedObj) {
-                if (item instanceof Number) {
-                    int lvl = ((Number) item).intValue();
-                    if (lvl >= 1 && lvl <= 100 && !solvedList.contains(lvl)) {
-                        solvedList.add(lvl);
-                    }
-                } else if (item instanceof String) {
-                    try {
-                        int lvl = Integer.parseInt((String) item);
-                        if (lvl >= 1 && lvl <= 100 && !solvedList.contains(lvl)) {
-                            solvedList.add(lvl);
-                        }
-                    } catch (NumberFormatException ignored) {}
-                }
+        try {
+            SharedPreferences p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+
+            // Load name with fallbacks
+            String name = p.getString(KEY_PLAYER_NAME, null);
+            if (name == null || name.trim().isEmpty()) {
+                name = p.getString(PREF_GUEST_NAME, "Player");
             }
-        }
-        java.util.Collections.sort(solvedList);
-        profile.solvedPuzzles = solvedList;
-        if (solvedList.size() > profile.completedPuzzleCount) {
-            profile.completedPuzzleCount = solvedList.size();
-        }
+            profile.setDisplayName(name);
 
-        // Parse account settings
-        profile.soundEnabled = getBooleanValue(map.get("soundEnabled"), true);
-        profile.hapticEnabled = getBooleanValue(map.get("hapticEnabled"), true);
-        profile.boardThemeIndex = (int) getLongValue(map.get("boardThemeIndex"), 0L);
-        profile.pieceThemeIndex = (int) getLongValue(map.get("pieceThemeIndex"), 0L);
-        profile.animationsEnabled = getBooleanValue(map.get("animationsEnabled"), true);
-        profile.highlightLastMove = getBooleanValue(map.get("highlightLastMove"), true);
-        profile.showLegalMoveDots = getBooleanValue(map.get("showLegalMoveDots"), true);
-        profile.showCoordinates = getBooleanValue(map.get("showCoordinates"), true);
-        profile.checkIndicator = getBooleanValue(map.get("checkIndicator"), true);
-        profile.alwaysPromoteToQueen = getBooleanValue(map.get("alwaysPromoteToQueen"), false);
+            // Load avatar with fallbacks
+            String avatar = p.getString(KEY_PLAYER_AVATAR, null);
+            if (avatar == null || avatar.trim().isEmpty()) {
+                avatar = p.getString(PREF_GUEST_AVATAR, AvatarManager.DEFAULT_AVATAR);
+            }
+            profile.setAvatarId(avatar);
+
+            // Load country with fallbacks
+            String country = p.getString(KEY_PLAYER_COUNTRY, null);
+            if (country == null || country.trim().isEmpty()) {
+                country = p.getString(PREF_GUEST_COUNTRY, "India");
+            }
+            profile.setCountry(country);
+
+            // Load chess level with fallbacks
+            String level = p.getString(KEY_PLAYER_LEVEL, null);
+            if (level == null || level.trim().isEmpty()) {
+                level = p.getString(PREF_GUEST_LEVEL, "Beginner");
+            }
+            profile.setChessLevel(level);
+
+            // Profile completion flag
+            boolean completed = p.getBoolean(KEY_PROFILE_COMPLETED, p.getBoolean(PREF_GUEST_COMPLETED, false));
+            profile.setProfileCompleted(completed);
+
+            // Elo Rating with bounds & type safety
+            long rating = DEFAULT_RATING;
+            try {
+                rating = p.getLong(KEY_PLAYER_RATING, p.getLong(PREF_GUEST_RATING, DEFAULT_RATING));
+            } catch (ClassCastException cce) {
+                try {
+                    rating = p.getInt(KEY_PLAYER_RATING, (int) DEFAULT_RATING);
+                } catch (Exception ignored) {}
+            }
+            profile.setRating(rating);
+
+            // Match stats
+            profile.setTotalWins(Math.max(0, p.getInt(KEY_STAT_WINS, p.getInt(PREF_GUEST_WINS, 0))));
+            profile.setTotalLosses(Math.max(0, p.getInt(KEY_STAT_LOSSES, p.getInt(PREF_GUEST_LOSSES, 0))));
+            profile.setTotalDraws(Math.max(0, p.getInt(KEY_STAT_DRAWS, p.getInt(PREF_GUEST_DRAWS, 0))));
+
+            // Settings
+            profile.setSoundEnabled(p.getBoolean(MainActivity.KEY_SOUND, true));
+            profile.setHapticEnabled(p.getBoolean(MainActivity.KEY_HAPTIC, true));
+            profile.setBoardThemeIndex(Math.max(0, Math.min(5, p.getInt("board_theme", 0))));
+            profile.setPieceThemeIndex(Math.max(0, Math.min(10, p.getInt("pieces_theme", 0))));
+            profile.setAnimationsEnabled(p.getBoolean("animations_enabled", true));
+            profile.setHighlightLastMove(p.getBoolean(MainActivity.KEY_HIGHLIGHT_LAST_MOVE, true));
+            profile.setShowLegalMoveDots(p.getBoolean(MainActivity.KEY_SHOW_LEGAL_MOVE_DOTS, true));
+            profile.setShowCoordinates(p.getBoolean(MainActivity.KEY_SHOW_COORDINATES, true));
+            profile.setCheckIndicator(p.getBoolean(MainActivity.KEY_CHECK_INDICATOR, true));
+            profile.setAlwaysPromoteToQueen(p.getBoolean(MainActivity.KEY_ALWAYS_PROMOTE_QUEEN, false));
+
+            // Puzzle progress
+            profile.setUnlockedPuzzleLevel(PuzzleManager.getUnlockedLevel(context));
+            profile.setCompletedPuzzleCount(PuzzleManager.getCompletedCount(context));
+        } catch (Exception ignored) {
+            // Graceful fallback to safe defaults on any unexpected prefs corruption
+        }
 
         return profile;
     }
 
-    private static boolean getBooleanValue(Object obj, boolean defaultValue) {
-        if (obj instanceof Boolean) {
-            return (Boolean) obj;
-        } else if (obj != null) {
-            return Boolean.parseBoolean(String.valueOf(obj));
-        }
-        return defaultValue;
+    /**
+     * Persists the player profile to local SharedPreferences.
+     */
+    public void save(Context context) {
+        if (context == null) return;
+        SharedPreferences p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        p.edit()
+                .putString(KEY_PLAYER_NAME, displayName)
+                .putString(PREF_GUEST_NAME, displayName)
+                .putString(KEY_PLAYER_AVATAR, avatarId)
+                .putString(PREF_GUEST_AVATAR, avatarId)
+                .putString(KEY_PLAYER_COUNTRY, country)
+                .putString(PREF_GUEST_COUNTRY, country)
+                .putString(KEY_PLAYER_LEVEL, chessLevel)
+                .putString(PREF_GUEST_LEVEL, chessLevel)
+                .putBoolean(KEY_PROFILE_COMPLETED, profileCompleted)
+                .putBoolean(PREF_GUEST_COMPLETED, profileCompleted)
+                .putLong(KEY_PLAYER_RATING, rating)
+                .putLong(PREF_GUEST_RATING, rating)
+                .putInt(KEY_STAT_WINS, totalWins)
+                .putInt(PREF_GUEST_WINS, totalWins)
+                .putInt(KEY_STAT_LOSSES, totalLosses)
+                .putInt(PREF_GUEST_LOSSES, totalLosses)
+                .putInt(KEY_STAT_DRAWS, totalDraws)
+                .putInt(PREF_GUEST_DRAWS, totalDraws)
+                .putInt(KEY_STAT_PLAYED, totalWins + totalLosses + totalDraws)
+                .apply();
     }
 
-    private static long getLongValue(Object obj, long defaultValue) {
-        if (obj instanceof Number) {
-            return ((Number) obj).longValue();
-        } else if (obj instanceof String) {
-            try {
-                return Long.parseLong((String) obj);
-            } catch (NumberFormatException ignored) {}
+    /**
+     * Records a match outcome against the AI and immediately commits the updated rating and stats to SharedPreferences.
+     * @return the calculated rating delta
+     */
+    public synchronized int recordMatchResult(Context context, boolean isWin, boolean isDraw, int opponentElo) {
+        int delta = calculateEloDelta(this.rating, opponentElo, isWin, isDraw);
+        if (isWin) {
+            this.totalWins++;
+        } else if (isDraw) {
+            this.totalDraws++;
+        } else {
+            this.totalLosses++;
         }
-        return defaultValue;
-    }
-
-    public boolean isGoogleAccount() {
-        return ACCOUNT_TYPE_GOOGLE.equalsIgnoreCase(accountType);
+        this.rating = Math.max(MIN_RATING, Math.min(MAX_RATING, this.rating + delta));
+        save(context);
+        return delta;
     }
 
     // Getters and Setters
-    public String getUid() { return uid; }
-    public void setUid(String uid) { this.uid = uid; }
-
     public String getDisplayName() { return displayName; }
     public void setDisplayName(String displayName) {
-        String name = (displayName != null) ? displayName.trim() : "Guest";
+        String name = (displayName != null && !displayName.trim().isEmpty()) ? displayName.trim() : "Player";
         this.displayName = (name.length() > 50) ? name.substring(0, 50) : name;
     }
 
-    public String getAccountType() { return accountType; }
-    public void setAccountType(String accountType) { this.accountType = accountType; }
-
-    public String getPlayerUid() { return playerUid; }
-    public void setPlayerUid(String playerUid) { this.playerUid = (playerUid != null) ? playerUid : ""; }
+    public String getAvatarId() {
+        return (avatarId != null && !avatarId.isEmpty()) ? avatarId : AvatarManager.DEFAULT_AVATAR;
+    }
+    public void setAvatarId(String avatarId) {
+        this.avatarId = AvatarManager.sanitizeAvatarId(avatarId);
+    }
 
     public String getCountry() { return country; }
     public void setCountry(String country) { this.country = (country != null) ? country : ""; }
@@ -336,19 +293,14 @@ public class PlayerProfile {
     public boolean isProfileCompleted() { return profileCompleted; }
     public void setProfileCompleted(boolean profileCompleted) { this.profileCompleted = profileCompleted; }
 
-    public long getCreatedAt() { return createdAt; }
-    public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
-
-    public long getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(long updatedAt) { this.updatedAt = updatedAt; }
-
-    public String getCurrentSeasonId() { return currentSeasonId; }
-    public void setCurrentSeasonId(String currentSeasonId) { this.currentSeasonId = currentSeasonId; }
-
-    public long getCurrentSeasonScore() { return currentSeasonScore; }
-    public void setCurrentSeasonScore(long currentSeasonScore) {
-        this.currentSeasonScore = Math.max(MIN_RATING, Math.min(MAX_RATING, currentSeasonScore));
+    public long getRating() { return rating; }
+    public void setRating(long rating) {
+        this.rating = Math.max(MIN_RATING, Math.min(MAX_RATING, rating));
     }
+
+    // Backward-compatible alias for current season score
+    public long getCurrentSeasonScore() { return getRating(); }
+    public void setCurrentSeasonScore(long score) { setRating(score); }
 
     public int getTotalWins() { return totalWins; }
     public void setTotalWins(int totalWins) { this.totalWins = totalWins; }
@@ -359,48 +311,29 @@ public class PlayerProfile {
     public int getTotalDraws() { return totalDraws; }
     public void setTotalDraws(int totalDraws) { this.totalDraws = totalDraws; }
 
-    public String getAvatarId() {
-        return (avatarId != null && !avatarId.isEmpty()) ? avatarId : AvatarManager.DEFAULT_AVATAR;
-    }
-
-    public void setAvatarId(String avatarId) {
-        this.avatarId = AvatarManager.sanitizeAvatarId(avatarId);
-    }
-
-    // Puzzle progression getters & setters
-    public int getUnlockedPuzzleLevel() {
-        return Math.max(1, Math.min(100, unlockedPuzzleLevel));
-    }
-
+    public int getUnlockedPuzzleLevel() { return Math.max(1, Math.min(100, unlockedPuzzleLevel)); }
     public void setUnlockedPuzzleLevel(int unlockedPuzzleLevel) {
         this.unlockedPuzzleLevel = Math.max(1, Math.min(100, unlockedPuzzleLevel));
     }
 
-    public int getCompletedPuzzleCount() {
-        return Math.max(0, Math.min(100, completedPuzzleCount));
-    }
-
+    public int getCompletedPuzzleCount() { return Math.max(0, Math.min(100, completedPuzzleCount)); }
     public void setCompletedPuzzleCount(int completedPuzzleCount) {
         this.completedPuzzleCount = Math.max(0, Math.min(100, completedPuzzleCount));
     }
 
-    public java.util.List<Integer> getSolvedPuzzles() {
-        if (solvedPuzzles == null) {
-            solvedPuzzles = new java.util.ArrayList<>();
-        }
+    public List<Integer> getSolvedPuzzles() {
+        if (solvedPuzzles == null) solvedPuzzles = new ArrayList<>();
         return solvedPuzzles;
     }
-
-    public void setSolvedPuzzles(java.util.List<Integer> solvedPuzzles) {
+    public void setSolvedPuzzles(List<Integer> solvedPuzzles) {
         if (solvedPuzzles != null) {
-            this.solvedPuzzles = new java.util.ArrayList<>(solvedPuzzles);
-            java.util.Collections.sort(this.solvedPuzzles);
+            this.solvedPuzzles = new ArrayList<>(solvedPuzzles);
+            Collections.sort(this.solvedPuzzles);
         } else {
-            this.solvedPuzzles = new java.util.ArrayList<>();
+            this.solvedPuzzles = new ArrayList<>();
         }
     }
 
-    // Settings getters & setters
     public boolean isSoundEnabled() { return soundEnabled; }
     public void setSoundEnabled(boolean soundEnabled) { this.soundEnabled = soundEnabled; }
 
