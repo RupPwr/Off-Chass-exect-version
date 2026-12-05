@@ -31,6 +31,8 @@ public final class ChessGame {
     private static final int[][] KING = {{-1,-1},{-1,0},{-1,1},{0,-1},{0,1},{1,-1},{1,0},{1,1}};
     private static final int[][] BISHOP = {{-1,-1},{-1,1},{1,-1},{1,1}};
     private static final int[][] ROOK = {{-1,0},{1,0},{0,-1},{0,1}};
+    private static final char[] PROMO_PIECES = {'Q', 'R', 'B', 'N'};
+    private static final int[] INITIAL_PIECE_COUNTS = {1, 2, 2, 2, 8};
 
     public enum Side {
         WHITE, BLACK;
@@ -389,6 +391,7 @@ public final class ChessGame {
         if (uci == null || (uci.length() != 4 && uci.length() != 5)) return null;
         int from = parse(uci.substring(0, 2));
         int to = parse(uci.substring(2, 4));
+        if (from < 0 || to < 0) return null;
         char promo = uci.length() == 5 ? Character.toUpperCase(uci.charAt(4)) : 'Q';
         return tryMoveWithPromotion(from, to, promo);
     }
@@ -542,7 +545,7 @@ public final class ChessGame {
 
     private int[] countPieces(boolean white) {
         // Standard counts: Q:1, R:2, B:2, N:2, P:8
-        return new int[]{1, 2, 2, 2, 8};
+        return INITIAL_PIECE_COUNTS;
     }
 
     private int[] currentCount(boolean white) {
@@ -618,7 +621,7 @@ public final class ChessGame {
                 moves.add(new Move(from, i(r + 2 * side.pawnForward(), c), (char)0, false));
             }
         }
-        for (int dc : new int[]{-1, 1}) {
+        for (int dc = -1; dc <= 1; dc += 2) {
             int tr = r + side.pawnForward(), tc = c + dc;
             if (!inside(tr, tc)) continue;
             int to = i(tr, tc);
@@ -635,7 +638,7 @@ public final class ChessGame {
 
     private void pawnMove(List<Move> moves, int from, int to, Side side, boolean ep) {
         if (row(to) == (side == Side.WHITE ? 0 : 7)) {
-            for (char p : new char[]{'Q', 'R', 'B', 'N'}) {
+            for (char p : PROMO_PIECES) {
                 moves.add(new Move(from, to, p, ep));
             }
         } else {
@@ -776,9 +779,8 @@ public final class ChessGame {
     private boolean attacked(int target, Side attacker) {
         int r = row(target), c = col(target), pr = r - attacker.pawnForward();
         char pawn = attacker == Side.WHITE ? 'P' : 'p';
-        for (int pc : new int[]{c - 1, c + 1}) {
-            if (inside(pr, pc) && board[i(pr, pc)] == pawn) return true;
-        }
+        if (inside(pr, c - 1) && board[i(pr, c - 1)] == pawn) return true;
+        if (inside(pr, c + 1) && board[i(pr, c + 1)] == pawn) return true;
         char knight = attacker == Side.WHITE ? 'N' : 'n';
         for (int[] d : KNIGHT) {
             int sr = r - d[0], sc = c - d[1];
@@ -829,11 +831,11 @@ public final class ChessGame {
         }
 
         // Test if this move leads to check or checkmate
-        State s = snapshot();
+        FastState s = fastSnapshot();
         apply(move, false);
         boolean inCheck = check(turn);
         boolean mate = inCheck && legal(turn).isEmpty();
-        restore(s);
+        fastRestore(s);
 
         if (mate) sb.append('#');
         else if (inCheck) sb.append('+');

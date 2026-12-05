@@ -31,9 +31,13 @@ public final class ThemePreviewBoardView extends View {
     private final Paint pBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clipPath = new Path();
     private final RectF boardRect = new RectF();
+    private final Drawable[][] cachedDrawables = new Drawable[ROWS][COLS];
 
     private int boardThemeIndex = 0;
     private int pieceThemeIndex = 0;
+    private int cachedPieceTheme = -1;
+    private int cachedTargetSizePx = -1;
+    private float density = 1f;
 
     public ThemePreviewBoardView(Context context) {
         this(context, null);
@@ -45,8 +49,9 @@ public final class ThemePreviewBoardView extends View {
     }
 
     private void init() {
+        density = getResources().getDisplayMetrics().density;
         pBorder.setStyle(Paint.Style.STROKE);
-        pBorder.setStrokeWidth(3f);
+        pBorder.setStrokeWidth(1.5f * density);
     }
 
     public void setBoardThemeIndex(int index) {
@@ -58,7 +63,10 @@ public final class ThemePreviewBoardView extends View {
 
     public void setPieceThemeIndex(int index) {
         if (index >= 0 && index < PieceThemeManager.THEME_COUNT) {
-            this.pieceThemeIndex = index;
+            if (this.pieceThemeIndex != index) {
+                this.pieceThemeIndex = index;
+                this.cachedPieceTheme = -1;
+            }
             invalidate();
         }
     }
@@ -68,9 +76,30 @@ public final class ThemePreviewBoardView extends View {
             this.boardThemeIndex = boardIndex;
         }
         if (pieceIndex >= 0 && pieceIndex < PieceThemeManager.THEME_COUNT) {
-            this.pieceThemeIndex = pieceIndex;
+            if (this.pieceThemeIndex != pieceIndex) {
+                this.pieceThemeIndex = pieceIndex;
+                this.cachedPieceTheme = -1;
+            }
         }
         invalidate();
+    }
+
+    private void ensureDrawablesLoaded(int targetSizePx) {
+        int clamped = Math.max(64, Math.min(targetSizePx, 192));
+        if (cachedPieceTheme == pieceThemeIndex && cachedTargetSizePx == clamped) {
+            return;
+        }
+        cachedPieceTheme = pieceThemeIndex;
+        cachedTargetSizePx = clamped;
+        Context ctx = getContext();
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                char piece = PREVIEW_PIECES[r][c];
+                cachedDrawables[r][c] = (piece != ' ')
+                        ? PieceThemeManager.getDrawable(ctx, piece, pieceThemeIndex, clamped)
+                        : null;
+            }
+        }
     }
 
     @Override
@@ -85,7 +114,7 @@ public final class ThemePreviewBoardView extends View {
         int finalH;
 
         if (h == 0 || MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
-            finalW = w > 0 ? w : 400;
+            finalW = w > 0 ? w : Math.round(200f * density);
             finalH = (int) (finalW / targetRatio);
         } else {
             float widthBasedH = w / targetRatio;
@@ -115,8 +144,10 @@ public final class ThemePreviewBoardView extends View {
         float startX = (width - boardW) / 2f;
         float startY = (height - boardH) / 2f;
 
+        ensureDrawablesLoaded(Math.round(sqSize * 0.85f));
+
         boardRect.set(startX, startY, startX + boardW, startY + boardH);
-        float cornerRadius = 14f;
+        float cornerRadius = 8f * density;
 
         clipPath.reset();
         clipPath.addRoundRect(boardRect, cornerRadius, cornerRadius, Path.Direction.CW);
@@ -139,18 +170,15 @@ public final class ThemePreviewBoardView extends View {
                 float top = startY + r * sqSize;
                 canvas.drawRect(left, top, left + sqSize, top + sqSize, pSquare);
 
-                // Draw piece if present
-                char piece = PREVIEW_PIECES[r][c];
-                if (piece != ' ') {
-                    Drawable d = PieceThemeManager.getDrawable(getContext(), piece, pieceThemeIndex);
-                    if (d != null) {
-                        float pieceSize = sqSize * 0.82f;
-                        float cx = left + sqSize / 2f;
-                        float cy = top + sqSize / 2f;
-                        float half = pieceSize / 2f;
-                        d.setBounds((int) (cx - half), (int) (cy - half), (int) (cx + half), (int) (cy + half));
-                        d.draw(canvas);
-                    }
+                // Draw cached piece if present
+                Drawable d = cachedDrawables[r][c];
+                if (d != null) {
+                    float pieceSize = sqSize * 0.82f;
+                    float cx = left + sqSize / 2f;
+                    float cy = top + sqSize / 2f;
+                    float half = pieceSize / 2f;
+                    d.setBounds((int) (cx - half), (int) (cy - half), (int) (cx + half), (int) (cy + half));
+                    d.draw(canvas);
                 }
             }
         }

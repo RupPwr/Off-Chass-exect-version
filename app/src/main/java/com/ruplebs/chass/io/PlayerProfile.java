@@ -204,8 +204,8 @@ public class PlayerProfile {
             // Settings
             profile.setSoundEnabled(p.getBoolean(MainActivity.KEY_SOUND, true));
             profile.setHapticEnabled(p.getBoolean(MainActivity.KEY_HAPTIC, true));
-            profile.setBoardThemeIndex(Math.max(0, Math.min(5, p.getInt("board_theme", 0))));
-            profile.setPieceThemeIndex(Math.max(0, Math.min(10, p.getInt("pieces_theme", 0))));
+            profile.setBoardThemeIndex(Math.max(0, Math.min(ChessBoardView.THEMES.length - 1, p.getInt("board_theme", 0))));
+            profile.setPieceThemeIndex(Math.max(0, Math.min(PieceThemeManager.THEME_COUNT - 1, p.getInt("pieces_theme", 0))));
             profile.setAnimationsEnabled(p.getBoolean("animations_enabled", true));
             profile.setHighlightLastMove(p.getBoolean(MainActivity.KEY_HIGHLIGHT_LAST_MOVE, true));
             profile.setShowLegalMoveDots(p.getBoolean(MainActivity.KEY_SHOW_LEGAL_MOVE_DOTS, true));

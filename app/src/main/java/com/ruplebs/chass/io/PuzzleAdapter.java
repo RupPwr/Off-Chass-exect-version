@@ -30,12 +30,30 @@ public final class PuzzleAdapter extends RecyclerView.Adapter<PuzzleAdapter.Puzz
     private final List<Puzzle> fullList;
     private final List<Puzzle> displayList;
     private final OnPuzzleClickListener listener;
+    private final int greenColor;
+    private final int goldColor;
+    private final int secondaryColor;
+    private final ColorStateList greenTint;
+    private final ColorStateList goldTint;
+    private final ColorStateList secondaryTint;
 
     public PuzzleAdapter(Context context, List<Puzzle> puzzles, OnPuzzleClickListener listener) {
         this.context = context;
         this.fullList = new ArrayList<>(puzzles);
         this.displayList = new ArrayList<>(puzzles);
         this.listener = listener;
+        this.greenColor = ContextCompat.getColor(context, R.color.green_accent);
+        this.goldColor = ContextCompat.getColor(context, R.color.gold_accent);
+        this.secondaryColor = ContextCompat.getColor(context, R.color.text_secondary);
+        this.greenTint = ColorStateList.valueOf(greenColor);
+        this.goldTint = ColorStateList.valueOf(goldColor);
+        this.secondaryTint = ColorStateList.valueOf(secondaryColor);
+        setHasStableIds(true);
+    }
+
+    @Override
+    public long getItemId(int position) {
+        return displayList.get(position).id;
     }
 
     public void filterByDifficulty(String difficulty) {
@@ -70,10 +88,6 @@ public final class PuzzleAdapter extends RecyclerView.Adapter<PuzzleAdapter.Puzz
         boolean isCompleted = PuzzleManager.isLevelCompleted(context, puzzle.id);
         boolean isUnlocked = PuzzleManager.isLevelUnlocked(context, puzzle.id);
 
-        int greenColor = ContextCompat.getColor(context, R.color.green_accent);
-        int goldColor = ContextCompat.getColor(context, R.color.gold_accent);
-        int secondaryColor = ContextCompat.getColor(context, R.color.text_secondary);
-
         if (isCompleted) {
             holder.card.setBackgroundResource(R.drawable.bg_puzzle_level_completed);
             holder.tvLevelNumber.setVisibility(View.VISIBLE);
@@ -83,7 +97,7 @@ public final class PuzzleAdapter extends RecyclerView.Adapter<PuzzleAdapter.Puzz
 
             holder.ivStatus.setVisibility(View.VISIBLE);
             holder.ivStatus.setImageResource(R.drawable.ic_check_gold);
-            holder.ivStatus.setImageTintList(ColorStateList.valueOf(greenColor));
+            holder.ivStatus.setImageTintList(greenTint);
             holder.tvStatus.setText("SOLVED");
             holder.tvStatus.setTextColor(greenColor);
         } else if (isUnlocked) {
@@ -95,14 +109,14 @@ public final class PuzzleAdapter extends RecyclerView.Adapter<PuzzleAdapter.Puzz
 
             holder.ivStatus.setVisibility(View.VISIBLE);
             holder.ivStatus.setImageResource(R.drawable.ic_play_arrow);
-            holder.ivStatus.setImageTintList(ColorStateList.valueOf(goldColor));
+            holder.ivStatus.setImageTintList(goldTint);
             holder.tvStatus.setText("PLAY");
             holder.tvStatus.setTextColor(goldColor);
         } else {
             holder.card.setBackgroundResource(R.drawable.bg_puzzle_level_locked);
             holder.tvLevelNumber.setVisibility(View.GONE);
             holder.ivLock.setVisibility(View.VISIBLE);
-            holder.ivLock.setImageTintList(ColorStateList.valueOf(secondaryColor));
+            holder.ivLock.setImageTintList(secondaryTint);
 
             holder.ivStatus.setVisibility(View.GONE);
             holder.tvStatus.setText("LVL " + puzzle.id);

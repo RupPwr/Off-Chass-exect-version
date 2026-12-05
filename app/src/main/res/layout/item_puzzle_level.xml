@@ -32,6 +32,7 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:layout_gravity="center"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_lock"
             android:visibility="gone"
             app:tint="@color/text_secondary" />
@@ -49,6 +50,7 @@
             android:layout_width="12dp"
             android:layout_height="12dp"
             android:layout_marginEnd="3dp"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_check_gold"
             app:tint="@color/green_accent" />
 

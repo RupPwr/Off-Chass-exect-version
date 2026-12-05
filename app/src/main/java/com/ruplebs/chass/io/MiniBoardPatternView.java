@@ -25,6 +25,7 @@ public final class MiniBoardPatternView extends View {
 
     private int themeIndex = 0;
     private boolean isThemeSelected = false;
+    private float density = 1f;
 
     public MiniBoardPatternView(Context context) {
         this(context, null);
@@ -36,8 +37,9 @@ public final class MiniBoardPatternView extends View {
     }
 
     private void init() {
+        density = getResources().getDisplayMetrics().density;
         pBorder.setStyle(Paint.Style.STROKE);
-        pBorder.setStrokeWidth(2.5f);
+        pBorder.setStrokeWidth(1.25f * density);
     }
 
     public void setThemeIndex(int index) {
@@ -57,7 +59,7 @@ public final class MiniBoardPatternView extends View {
         int w = MeasureSpec.getSize(widthMeasureSpec);
         int h = MeasureSpec.getSize(heightMeasureSpec);
         int side = (h == 0 || MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) ? w : Math.min(w, h);
-        if (side <= 0) side = 120;
+        if (side <= 0) side = Math.round(46f * density);
         setMeasuredDimension(side, side);
     }
 
@@ -68,11 +70,11 @@ public final class MiniBoardPatternView extends View {
         int side = Math.min(getWidth(), getHeight());
         if (side <= 0) return;
 
-        float pad = 3f;
+        float pad = 1.5f * density;
         float drawSide = side - pad * 2f;
         rect.set(pad, pad, pad + drawSide, pad + drawSide);
 
-        float cornerRadius = 10f;
+        float cornerRadius = 5f * density;
         clipPath.reset();
         clipPath.addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW);
 
@@ -100,10 +102,10 @@ public final class MiniBoardPatternView extends View {
         // Border: Gold accent if selected, else theme border
         if (isThemeSelected) {
             pBorder.setColor(Color.rgb(255, 179, 0)); // Gold
-            pBorder.setStrokeWidth(4.5f);
+            pBorder.setStrokeWidth(2f * density);
         } else {
             pBorder.setColor(colBorder);
-            pBorder.setStrokeWidth(2.5f);
+            pBorder.setStrokeWidth(1.25f * density);
         }
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, pBorder);
     }

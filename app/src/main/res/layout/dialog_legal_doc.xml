@@ -18,6 +18,7 @@
             android:id="@+id/ivLegalIcon"
             android:layout_width="24dp"
             android:layout_height="24dp"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_legal_privacy"
             app:tint="@color/gold_accent" />
 
@@ -46,16 +47,17 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Version 2.1.0 • November 2026"
+                android:text="@string/legal_version_subtitle"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/btnCloseLegalTop"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
             android:gravity="center"
             android:text="✕"
             android:textColor="@color/text_secondary"
@@ -104,7 +106,7 @@
         android:layout_height="48dp"
         android:backgroundTint="@color/surface_elevated"
         android:fontFamily="sans-serif-bold"
-        android:text="Close"
+        android:text="@string/close"
         android:textAllCaps="false"
         android:textColor="@color/text_primary"
         android:textSize="14sp"

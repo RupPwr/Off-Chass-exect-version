@@ -3,22 +3,18 @@ package com.ruplebs.chass.io;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.app.Dialog;
-import android.content.Context;
 import android.content.res.ColorStateList;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.os.Vibrator;
 import android.view.View;
 import android.view.ViewGroup;
-import android.content.Intent;
 import android.view.Window;
 import android.view.Gravity;
 import android.util.DisplayMetrics;
@@ -37,17 +33,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
@@ -56,9 +50,12 @@ import android.text.Editable;
 import android.text.Html;
 import android.text.TextWatcher;
 import android.widget.ArrayAdapter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends AppCompatActivity implements ChessBoardView.BoardListener {
 
@@ -114,10 +111,11 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     private ChessGame game;
     private SoundManager soundManager;
-    private Vibrator vibrator;
     private HapticManager hapticManager;
     private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicInteger gameSessionId = new AtomicInteger(0);
+    private Future<?> activeAiTask = null;
 
     // Crown icon animation on Home Screen
     private static final long CROWN_ANIMATION_INTERVAL_MS = 3000L;
@@ -223,10 +221,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private LinearLayout layoutTopCapturedRow1;
     private LinearLayout layoutTopCapturedRow2;
 
-    private LinearLayout bannerMoveAlert;
-    private ImageView ivBannerIcon;
-    private TextView tvBannerText;
-
     private LinearLayout cardBottomPlayer;
     private ImageView ivBottomAvatar;
     private TextView tvBottomName;
@@ -242,7 +236,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     private MaterialButton btnNewGame;
     private MaterialButton btnUndo;
     private MaterialButton btnFlip;
-    private MaterialButton btnResign;
 
     // Settings Screen Views
     private LinearLayout btnSelectBoardTheme;
@@ -281,22 +274,31 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        Window window = getWindow();
+        if (window != null) {
+            WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, window.getDecorView());
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+        }
+
         View mainRoot = findViewById(R.id.mainRootLayout);
         if (mainRoot != null) {
             ViewCompat.setOnApplyWindowInsetsListener(mainRoot, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
+                Insets bars = windowInsets.getInsets(
                         WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-                return WindowInsetsCompat.CONSUMED;
+                Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                return windowInsets;
             });
+            ViewCompat.requestApplyInsets(mainRoot);
         }
         setupBackNavigation();
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         boolean soundEnabled = prefs.getBoolean(KEY_SOUND, true);
         hapticEnabled = prefs.getBoolean(KEY_HAPTIC, true);
-        int themeIdx = prefs.getInt(KEY_THEME, 0);
-        int pieceIdx = prefs.getInt(KEY_PIECES_THEME, 0);
+        int themeIdx = Math.max(0, Math.min(ChessBoardView.THEMES.length - 1, prefs.getInt(KEY_THEME, 0)));
+        int pieceIdx = Math.max(0, Math.min(PieceThemeManager.THEME_COUNT - 1, prefs.getInt(KEY_PIECES_THEME, 0)));
         currentBoardThemeIndex = themeIdx;
         currentPieceThemeIndex = pieceIdx;
         boolean animsEnabled = prefs.getBoolean(KEY_ANIMATIONS, true);
@@ -317,10 +319,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         hapticManager = new HapticManager(this);
         hapticManager.setEnabled(hapticEnabled);
-
-        try {
-            vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        } catch (Exception ignored) {}
 
         game = new ChessGame();
 
@@ -349,7 +347,13 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         if (savedInstanceState != null) {
             restoreState(savedInstanceState);
-            showScreen(SCREEN_GAME);
+            showScreen(currentScreen);
+            if (currentScreen == SCREEN_PROFILE_SETUP) {
+                prepareProfileSetupScreen(PlayerProfile.load(this));
+            } else if (currentScreen == SCREEN_GAME && gameMode == MODE_PC_VS_PLAYER
+                    && game != null && !game.isGameOver() && game.sideToMove() != humanSide) {
+                triggerAiMove();
+            }
         } else {
             // Initialize game state in background
             startNewGame(gameMode, humanSide, engineElo, false);
@@ -464,7 +468,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnNewGame = findViewById(R.id.btnNewGame);
         btnUndo = findViewById(R.id.btnUndo);
         btnFlip = findViewById(R.id.btnFlip);
-        btnResign = findViewById(R.id.btnResign);
 
         // Settings Screen Views
         btnSelectBoardTheme = findViewById(R.id.btnSelectBoardTheme);
@@ -488,8 +491,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnSettingsTerms = findViewById(R.id.btnSettingsTerms);
         btnSettingsPrivacy = findViewById(R.id.btnSettingsPrivacy);
         btnSettingsLicenses = findViewById(R.id.btnSettingsLicenses);
-
-        updateSoundButtonIcon();
     }
 
     private void setupListeners() {
@@ -552,6 +553,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         btnHomeResumeMatch.setOnClickListener(v -> {
             SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
             if (savedState != null && savedState.game != null) {
+                cancelPendingGameTasks();
                 this.game = savedState.game;
                 this.gameMode = savedState.gameMode;
                 this.humanSide = savedState.humanSide;
@@ -572,10 +574,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
                 if (gameMode == MODE_PC_VS_PLAYER && game.sideToMove() != humanSide && !game.isGameOver()) {
                     triggerAiMove();
-                } else {
-                    String turnStr = (game.sideToMove() == ChessGame.Side.WHITE) ? "White" : "Black";
-                    showBanner(R.drawable.ic_circle_status, R.color.green_accent,
-                            "Match Resumed — " + turnStr + " to move", R.drawable.bg_banner_normal);
                 }
             } else {
                 Toast.makeText(this, "No saved match found to resume.", Toast.LENGTH_SHORT).show();
@@ -600,12 +598,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             }
         });
         btnFlip.setOnClickListener(v -> chessBoardView.setFlipped(!chessBoardView.isFlipped()));
-        if (btnResign != null) {
-            btnResign.setOnClickListener(v -> {
-                if (isAnyDialogShowing()) return;
-                showResignDialog();
-            });
-        }
 
         // Settings Screen Controls
         btnSelectBoardTheme.setOnClickListener(v -> {
@@ -669,11 +661,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         switchAutoRotateBoard.setOnCheckedChangeListener((btn, isChecked) -> {
             autoRotateBoard = isChecked;
             savePrefBoolean(KEY_AUTO_ROTATE_BOARD, isChecked);
-            if (isChecked) {
-                updateAutomaticPieceOrientation();
-            } else {
-                updateAutomaticPieceOrientation();
-            }
+            updateAutomaticPieceOrientation();
         });
 
         switchAnimations.setOnCheckedChangeListener((btn, isChecked) -> {
@@ -684,7 +672,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         switchSound.setOnCheckedChangeListener((btn, isChecked) -> {
             soundManager.setEnabled(isChecked);
             savePrefBoolean(KEY_SOUND, isChecked);
-            updateSoundButtonIcon();
         });
 
         switchVibration.setOnCheckedChangeListener((btn, isChecked) -> {
@@ -751,6 +738,9 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
      * Centralized Screen Switching with Common Top Bar and Bottom Nav updates
      */
     public void showScreen(int screen) {
+        if (screen != SCREEN_GAME && this.currentScreen == SCREEN_GAME) {
+            cancelPendingGameTasks();
+        }
         this.currentScreen = screen;
 
         layoutHomeScreen.setVisibility(screen == SCREEN_HOME ? View.VISIBLE : View.GONE);
@@ -787,18 +777,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             btnTopProfileAvatar.setVisibility(View.VISIBLE);
             startCrownAnimation();
 
-            // Update Home Active Game Status
-            boolean hasSavedGame = SavedGameManager.hasSavedGame(this);
-            homeActiveMatchPanel.setVisibility(hasSavedGame ? View.VISIBLE : View.GONE);
-            if (hasSavedGame) {
-                SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
-                if (savedState != null) {
-                    String modeText = (savedState.gameMode == MODE_PC_VS_PLAYER)
-                            ? "vs Computer (" + savedState.engineElo + " Elo)"
-                            : "2-Player Match";
-                    tvHomeActiveDetail.setText("Move " + savedState.moveNumber + " • " + savedState.turnText + " to move • " + modeText);
-                }
-            }
+            refreshHomeSavedMatchCard();
             updateHomeAiSubtitle();
             updatePuzzlesProgressUi();
             refreshStatsUi();
@@ -807,9 +786,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             btnTopBack.setVisibility(View.VISIBLE);
             ivBrandIcon.setVisibility(View.GONE);
             btnTopProfileAvatar.setVisibility(View.GONE);
-        }
-
-        if (screen == SCREEN_GAME) {
             updateAutomaticPieceOrientation();
             if (gameMode == MODE_PUZZLE && currentPuzzle != null) {
                 tvAppTitle.setText("Puzzle #" + currentPuzzle.id + " • " + getPuzzleMoveCounterString());
@@ -837,8 +813,25 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
     }
 
-    private void updateSoundButtonIcon() {
-        // Sound button removed from Home Screen top bar
+    private void refreshHomeSavedMatchCard() {
+        SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
+        boolean hasSavedGame = (savedState != null);
+        homeActiveMatchPanel.setVisibility(hasSavedGame ? View.VISIBLE : View.GONE);
+        if (hasSavedGame) {
+            String modeText = (savedState.gameMode == MODE_PC_VS_PLAYER)
+                    ? "vs Computer (" + savedState.engineElo + " Elo)"
+                    : "2-Player Match";
+            tvHomeActiveDetail.setText("Move " + savedState.moveNumber + " • " + savedState.turnText + " to move • " + modeText);
+        }
+    }
+
+    private void cancelPendingGameTasks() {
+        gameSessionId.incrementAndGet();
+        if (activeAiTask != null) {
+            activeAiTask.cancel(true);
+            activeAiTask = null;
+        }
+        mainHandler.removeCallbacksAndMessages(null);
     }
 
     private void selectBoardTheme(int index) {
@@ -894,10 +887,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     public boolean isAnyDialogShowing() {
         return activeDialog != null && activeDialog.isShowing();
-    }
-
-    public Dialog getActiveDialog() {
-        return activeDialog;
     }
 
     public void dismissActiveDialog() {
@@ -1268,18 +1257,19 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         final boolean[] isSelectionHandled = new boolean[] { false };
 
+        int previewPx = Math.round(32 * getResources().getDisplayMetrics().density);
         for (int i = 0; i < PieceThemeManager.THEME_COUNT; i++) {
             final int index = i;
 
             ImageView ivWhite = dialog.findViewById(whiteIds[i]);
             if (ivWhite != null) {
-                Drawable dWhite = PieceThemeManager.getDrawable(this, 'N', i);
+                Drawable dWhite = PieceThemeManager.getDrawable(this, 'N', i, previewPx);
                 if (dWhite != null) ivWhite.setImageDrawable(dWhite);
             }
 
             ImageView ivBlack = dialog.findViewById(blackIds[i]);
             if (ivBlack != null) {
-                Drawable dBlack = PieceThemeManager.getDrawable(this, 'q', i);
+                Drawable dBlack = PieceThemeManager.getDrawable(this, 'q', i, previewPx);
                 if (dBlack != null) ivBlack.setImageDrawable(dBlack);
             }
 
@@ -1322,7 +1312,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         tvStatDraws.setText(String.valueOf(draws));
     }
 
-    public void startNewGame(int mode, ChessGame.Side side, int elo, boolean notifyBanner) {
+    public void startNewGame(int mode, ChessGame.Side side, int elo, boolean startAiImmediately) {
+        cancelPendingGameTasks();
         this.gameMode = mode;
         this.humanSide = side;
         this.engineElo = elo;
@@ -1344,20 +1335,8 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         updateUi();
 
-        if (notifyBanner) {
-            if (gameMode == MODE_PC_VS_PLAYER) {
-                if (humanSide == ChessGame.Side.WHITE) {
-                    showBanner(R.drawable.ic_circle_status, R.color.green_accent,
-                            "Game Started — You play White. Select a piece to move", R.drawable.bg_banner_normal);
-                } else {
-                    showBanner(R.drawable.ic_computer, R.color.gold_accent,
-                            "Game Started — Computer (White) is calculating opening move...", R.drawable.bg_banner_thinking);
-                    triggerAiMove();
-                }
-            } else {
-                showBanner(R.drawable.ic_circle_status, R.color.green_accent,
-                        "Two-Player Match — White to move", R.drawable.bg_banner_normal);
-            }
+        if (startAiImmediately && gameMode == MODE_PC_VS_PLAYER && humanSide == ChessGame.Side.BLACK) {
+            triggerAiMove();
         }
     }
 
@@ -1391,29 +1370,31 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (tvBottomName != null) tvBottomName.setSelected(true);
 
         // Captured Pieces Rendering (External 2-row layout with exact piece icons)
-        List<Character> p1Captured;
-        List<Character> p2Captured;
+        List<Character> bottomCaptured;
+        List<Character> topCaptured;
 
-        ChessGame.Side p1Side = (gameMode == MODE_PC_VS_PLAYER) ? humanSide : ChessGame.Side.WHITE;
-        if (p1Side == ChessGame.Side.WHITE) {
-            p1Captured = game.getCapturedBlackPieces();
-            p2Captured = game.getCapturedWhitePieces();
+        ChessGame.Side bottomSide = (gameMode == MODE_PUZZLE && currentPuzzle != null)
+                ? currentPuzzle.toMove
+                : (gameMode == MODE_PC_VS_PLAYER ? humanSide : ChessGame.Side.WHITE);
+        if (bottomSide == ChessGame.Side.WHITE) {
+            bottomCaptured = game.getCapturedBlackPieces();
+            topCaptured = game.getCapturedWhitePieces();
         } else {
-            p1Captured = game.getCapturedWhitePieces();
-            p2Captured = game.getCapturedBlackPieces();
+            bottomCaptured = game.getCapturedWhitePieces();
+            topCaptured = game.getCapturedBlackPieces();
         }
 
-        renderCapturedPieces(p1Captured, layoutBottomCapturedRow1, layoutBottomCapturedRow2);
-        renderCapturedPieces(p2Captured, layoutTopCapturedRow1, layoutTopCapturedRow2);
+        renderCapturedPieces(bottomCaptured, layoutBottomCapturedRow1, layoutBottomCapturedRow2);
+        renderCapturedPieces(topCaptured, layoutTopCapturedRow1, layoutTopCapturedRow2);
 
         // Material Advantage Diff
         int diff = game.getMaterialScoreDiff();
         if (diff > 0) {
-            tvBottomDiff.setText(humanSide == ChessGame.Side.WHITE ? "+" + diff : "");
-            tvTopDiff.setText(humanSide == ChessGame.Side.BLACK ? "+" + diff : "");
+            tvBottomDiff.setText(bottomSide == ChessGame.Side.WHITE ? "+" + diff : "");
+            tvTopDiff.setText(bottomSide == ChessGame.Side.BLACK ? "+" + diff : "");
         } else if (diff < 0) {
-            tvBottomDiff.setText(humanSide == ChessGame.Side.BLACK ? "+" + (-diff) : "");
-            tvTopDiff.setText(humanSide == ChessGame.Side.WHITE ? "+" + (-diff) : "");
+            tvBottomDiff.setText(bottomSide == ChessGame.Side.BLACK ? "+" + (-diff) : "");
+            tvTopDiff.setText(bottomSide == ChessGame.Side.WHITE ? "+" + (-diff) : "");
         } else {
             tvTopDiff.setText("");
             tvBottomDiff.setText("");
@@ -1529,64 +1510,10 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         chessBoardView.setAutomaticPieceOrientation(enabled, blackToMove, animate);
     }
 
-    private void showBanner(int iconRes, int tintRes, String text, int backgroundRes) {
-        if (bannerMoveAlert == null || ivBannerIcon == null || tvBannerText == null) return;
-        ivBannerIcon.setImageResource(iconRes);
-        ivBannerIcon.setColorFilter(ContextCompat.getColor(this, tintRes));
-        tvBannerText.setText(text);
-        bannerMoveAlert.setBackgroundResource(backgroundRes);
-    }
-
-    private void updateBannerForMove(ChessGame.MoveEvent event, boolean isPlayer) {
-        List<ChessGame.MoveRecord> history = game.getHistory();
-        if (history.isEmpty()) {
-            showBanner(R.drawable.ic_circle_status, R.color.green_accent,
-                    "Your turn — Select a piece to move", R.drawable.bg_banner_normal);
-            return;
-        }
-
-        ChessGame.MoveRecord last = history.get(history.size() - 1);
-        String explanation = MoveDescriber.describe(game, last.from, last.to, last.promotion, last.san, isPlayer);
-
-        if (event == ChessGame.MoveEvent.CHECKMATE || game.isGameOver()) {
-            boolean isWin = (game.getOutcome() == ChessGame.Outcome.WHITE_WINS && humanSide == ChessGame.Side.WHITE)
-                    || (game.getOutcome() == ChessGame.Outcome.BLACK_WINS && humanSide == ChessGame.Side.BLACK);
-            if (gameMode == MODE_TWO_PLAYER) {
-                showBanner(R.drawable.ic_trophy, R.color.gold_accent,
-                        "Checkmate: " + game.describePosition(), R.drawable.bg_banner_check);
-            } else {
-                showBanner(isWin ? R.drawable.ic_trophy : R.drawable.ic_alert,
-                        isWin ? R.color.gold_accent : R.color.red_accent,
-                        explanation, isWin ? R.drawable.bg_banner_victory : R.drawable.bg_banner_check);
-            }
-        } else if (event == ChessGame.MoveEvent.CHECK || game.isCheck()) {
-            showBanner(R.drawable.ic_alert, R.color.red_accent,
-                    "Check: " + explanation, R.drawable.bg_banner_check);
-        } else {
-            showBanner(R.drawable.ic_chess, R.color.gold_accent,
-                    explanation, R.drawable.bg_banner_normal);
-        }
-    }
-
-    /**
-     * कस्टम मिलीसेकंड अवधि के लिए सुरक्षित वाइब्रेशन (HapticManager के माध्यम से निष्पादित)।
-     */
     private void vibrate(long ms) {
         if (hapticManager != null) {
             hapticManager.vibrateCustom(ms);
         }
-    }
-
-    public static int getPieceDrawableRes(char piece) {
-        return PieceThemeManager.getDrawableRes(piece, PieceThemeManager.THEME_NEO);
-    }
-
-    public static int getPieceDrawableRes(char piece, int themeIndex) {
-        return PieceThemeManager.getDrawableRes(piece, themeIndex);
-    }
-
-    public int getPieceDrawableResForCurrentTheme(char piece) {
-        return PieceThemeManager.getDrawableRes(piece, currentPieceThemeIndex);
     }
 
     private void renderCapturedPieces(List<Character> pieces, LinearLayout row1, LinearLayout row2) {
@@ -1603,7 +1530,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int count = pieces.size();
         for (int i = 0; i < count; i++) {
             char piece = pieces.get(i);
-            Drawable d = PieceThemeManager.getDrawable(this, piece, currentPieceThemeIndex);
+            Drawable d = PieceThemeManager.getDrawable(this, piece, currentPieceThemeIndex, iconSize);
             if (d == null) continue;
 
             ImageView iv = new ImageView(this);
@@ -1618,8 +1545,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
             if (i < 8) {
                 row1.addView(iv);
-            } else if (i < 16) {
-                row2.addView(iv);
             } else {
                 row2.addView(iv);
             }
@@ -1644,11 +1569,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             return;
         }
 
-        updateBannerForMove(event, true);
-
         if (game.isGameOver()) {
             recordGameOutcome();
-            mainHandler.postDelayed(this::showGameOverDialog, 600);
+            final int session = gameSessionId.get();
+            mainHandler.postDelayed(() -> {
+                if (session == gameSessionId.get() && currentScreen == SCREEN_GAME) {
+                    showGameOverDialog();
+                }
+            }, 600);
             return;
         }
 
@@ -1677,36 +1605,59 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         chessBoardView.setInputEnabled(false);
         tvTopStatus.setVisibility(View.VISIBLE);
         tvTopStatus.setText("Thinking...");
-        showBanner(R.drawable.ic_computer, R.color.gold_accent,
-                "Computer is thinking (" + engineElo + " Elo)...", R.drawable.bg_banner_thinking);
 
-        aiExecutor.execute(() -> {
-            long startTime = System.currentTimeMillis();
-            String bestUci = ChessEngine.computeBestMove(game, engineElo);
-            long elapsed = System.currentTimeMillis() - startTime;
+        if (activeAiTask != null) {
+            activeAiTask.cancel(true);
+            activeAiTask = null;
+        }
 
-            // एआई सोचने का समय: हर बढ़ते हुए Elo स्तर पर तीक्ष्ण, स्वाभाविक और तेज़ प्रतिक्रिया
+        final int session = gameSessionId.get();
+        final int targetElo = engineElo;
+        final ChessGame gameSnapshot = game.copy();
+
+        activeAiTask = aiExecutor.submit(() -> {
+            long startTime = SystemClock.elapsedRealtime();
+            String bestUci = ChessEngine.computeBestMove(gameSnapshot, targetElo);
+            if (Thread.currentThread().isInterrupted() || session != gameSessionId.get()) {
+                return;
+            }
+            long elapsed = SystemClock.elapsedRealtime() - startTime;
+
             long targetDelay;
-            if (engineElo <= 500) {
-                targetDelay = 380; // शुरुआती स्तर पर स्वाभाविक ठहराव
-            } else if (engineElo <= 1300) {
-                targetDelay = 300; // क्लब एवं मध्यम स्तर पर त्वरित प्रतिक्रिया
+            if (targetElo <= 500) {
+                targetDelay = 380;
+            } else if (targetElo <= 1300) {
+                targetDelay = 300;
             } else {
-                targetDelay = 220; // उच्च स्तर पर तेज़, तीक्ष्ण और आक्रामक खेल
+                targetDelay = 220;
             }
             if (elapsed < targetDelay) {
                 try {
                     Thread.sleep(targetDelay - elapsed);
-                } catch (InterruptedException ignored) {}
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+            if (session != gameSessionId.get()) {
+                return;
             }
 
             mainHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
+                if (isFinishing() || isDestroyed() || session != gameSessionId.get()
+                        || currentScreen != SCREEN_GAME || gameMode != MODE_PC_VS_PLAYER) {
+                    return;
+                }
                 if (bestUci != null && bestUci.length() >= 4) {
                     int from = ChessGame.parse(bestUci.substring(0, 2));
                     int to = ChessGame.parse(bestUci.substring(2, 4));
+                    if (from < 0 || to < 0) {
+                        updateUi();
+                        return;
+                    }
 
                     chessBoardView.animateAiMove(from, to, () -> {
+                        if (isFinishing() || isDestroyed() || session != gameSessionId.get()) return;
                         ChessGame.MoveEvent event = game.tryUciMove(bestUci);
                         if (event != null) {
                             soundManager.play(event);
@@ -1715,11 +1666,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
                             }
                         }
                         updateUi();
-                        updateBannerForMove(event, false);
 
                         if (game.isGameOver()) {
                             recordGameOutcome();
-                            mainHandler.postDelayed(this::showGameOverDialog, 600);
+                            mainHandler.postDelayed(() -> {
+                                if (session == gameSessionId.get() && currentScreen == SCREEN_GAME) {
+                                    showGameOverDialog();
+                                }
+                            }, 600);
                         }
                     });
                 } else {
@@ -1730,26 +1684,33 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void handleUndo() {
+        cancelPendingGameTasks();
         if (gameMode == MODE_TWO_PLAYER) {
             if (game.undo()) {
+                isMatchOutcomeRecorded = false;
+                isScoreSyncedForMatch = false;
+                chessBoardView.setGame(game);
                 updateUi();
-                showBanner(R.drawable.ic_undo, R.color.gold_accent, "Move undone. Turn reverted.", R.drawable.bg_banner_normal);
                 soundManager.play(ChessGame.MoveEvent.NORMAL);
             }
         } else {
+            boolean undone;
             if (game.sideToMove() == humanSide) {
-                if (game.undo()) {
+                undone = game.undo();
+                if (undone) {
                     game.undo();
-                    updateUi();
-                    showBanner(R.drawable.ic_undo, R.color.gold_accent, "Moves undone. Your turn to play.", R.drawable.bg_banner_normal);
-                    soundManager.play(ChessGame.MoveEvent.NORMAL);
                 }
             } else {
-                if (game.undo()) {
-                    updateUi();
-                    showBanner(R.drawable.ic_undo, R.color.gold_accent, "Move undone.", R.drawable.bg_banner_normal);
-                    soundManager.play(ChessGame.MoveEvent.NORMAL);
-                }
+                undone = game.undo();
+            }
+            if (undone) {
+                isMatchOutcomeRecorded = false;
+                isScoreSyncedForMatch = false;
+                chessBoardView.setGame(game);
+                updateUi();
+                soundManager.play(ChessGame.MoveEvent.NORMAL);
+            } else {
+                updateUi();
             }
         }
     }
@@ -1877,42 +1838,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         });
 
         showCustomDialog(dialog);
-    }
-
-    private void showResignDialog() {
-        if (isFinishing() || isDestroyed()) return;
-        if (isAnyDialogShowing()) return;
-        if (game == null || game.isGameOver()) {
-            Toast.makeText(this, "No active match to resign", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (gameMode == MODE_PUZZLE) {
-            showConfirmExitPuzzleDialog();
-            return;
-        }
-
-        String title = "Resign Game?";
-        String message = (gameMode == MODE_PC_VS_PLAYER)
-                ? "Are you sure you want to resign against Computer?"
-                : (game.sideToMove() == ChessGame.Side.WHITE ? "Player 1 (White)" : "Player 2 (Black)") + " will resign.";
-
-        androidx.appcompat.app.AlertDialog resignDialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton("Resign", (dialog, which) -> {
-                    ChessGame.Side resigningSide = (gameMode == MODE_PC_VS_PLAYER)
-                            ? humanSide
-                            : game.sideToMove();
-                    game.resign(resigningSide);
-                    updateUi();
-                    recordGameOutcome();
-                    showGameOverDialog();
-                })
-                .setNegativeButton("Cancel", null)
-                .create();
-
-        showCustomDialog(resignDialog);
     }
 
     private void showPromotionDialog(int from, int to) {
@@ -2167,45 +2092,89 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         outState.putInt("mode", gameMode);
         outState.putInt("side", humanSide.ordinal());
         outState.putInt("elo", engineElo);
-        outState.putBoolean("flipped", chessBoardView.isFlipped());
-        if (game != null && !game.isGameOver()) {
+        outState.putBoolean("flipped", chessBoardView != null && chessBoardView.isFlipped());
+        outState.putBoolean("outcome_recorded", isMatchOutcomeRecorded);
+        outState.putBoolean("score_synced", isScoreSyncedForMatch);
+        outState.putLong("last_prev_rating", lastMatchPreviousRating);
+        outState.putInt("last_delta", lastMatchDelta);
+        outState.putLong("last_new_rating", lastMatchNewRating);
+        if (game != null) {
             outState.putString("saved_fen", game.toFen());
-            outState.putString("saved_pgn", game.toPgn());
+            List<ChessGame.MoveRecord> history = game.getHistory();
+            ArrayList<String> uciMoves = new ArrayList<>(history.size());
+            for (ChessGame.MoveRecord r : history) {
+                uciMoves.add(r.uci);
+            }
+            outState.putStringArrayList("saved_uci_moves", uciMoves);
         }
         if (currentPuzzle != null) {
             outState.putInt("saved_puzzle_id", currentPuzzle.id);
+            outState.putInt("saved_puzzle_step", currentPuzzleStep);
+            outState.putInt("saved_puzzle_moves", puzzlePlayerMovesCount);
+            outState.putBoolean("saved_puzzle_deviated", isPuzzleDeviated);
             outState.putBoolean("saved_puzzle_solved", isPuzzleSolved);
             outState.putBoolean("saved_puzzle_failed", isPuzzleFailed);
         }
     }
 
     private void restoreState(Bundle state) {
-        currentScreen = state.getInt("screen", SCREEN_GAME);
+        cancelPendingGameTasks();
+        currentScreen = state.getInt("screen", SCREEN_HOME);
         gameMode = state.getInt("mode", MODE_PC_VS_PLAYER);
-        humanSide = ChessGame.Side.values()[state.getInt("side", 0)];
+        int sideIdx = state.getInt("side", 0);
+        ChessGame.Side[] sides = ChessGame.Side.values();
+        humanSide = (sideIdx >= 0 && sideIdx < sides.length) ? sides[sideIdx] : ChessGame.Side.WHITE;
         engineElo = progressToElo(eloToProgress(state.getInt("elo", 1400)));
+        isMatchOutcomeRecorded = state.getBoolean("outcome_recorded", false);
+        isScoreSyncedForMatch = state.getBoolean("score_synced", false);
+        lastMatchPreviousRating = state.getLong("last_prev_rating", 250L);
+        lastMatchDelta = state.getInt("last_delta", 0);
+        lastMatchNewRating = state.getLong("last_new_rating", 250L);
+
         boolean flipped = state.getBoolean("flipped", false);
         chessBoardView.setFlipped(flipped);
+        chessBoardView.setTwoPlayerMode(gameMode == MODE_TWO_PLAYER);
         sliderSettingsElo.setProgress(eloToProgress(engineElo));
-        if (state.containsKey("saved_fen") && gameMode != MODE_PUZZLE) {
-            String fen = state.getString("saved_fen");
-            if (fen != null) {
-                game = new ChessGame();
-                game.loadFen(fen);
-                chessBoardView.setGame(game);
-            }
-        }
-        if (state.containsKey("saved_puzzle_id") && gameMode == MODE_PUZZLE) {
+
+        ArrayList<String> uciMoves = state.getStringArrayList("saved_uci_moves");
+        if (gameMode == MODE_PUZZLE && state.containsKey("saved_puzzle_id")) {
             int puzzleId = state.getInt("saved_puzzle_id", 1);
             Puzzle pz = PuzzleManager.getPuzzleById(this, puzzleId);
             if (pz != null) {
                 currentPuzzle = pz;
+                currentPuzzleStep = state.getInt("saved_puzzle_step", 0);
+                puzzlePlayerMovesCount = state.getInt("saved_puzzle_moves", 0);
+                isPuzzleDeviated = state.getBoolean("saved_puzzle_deviated", false);
                 isPuzzleSolved = state.getBoolean("saved_puzzle_solved", false);
                 isPuzzleFailed = state.getBoolean("saved_puzzle_failed", false);
                 game = new ChessGame();
                 game.loadFen(pz.fen);
+                if (uciMoves != null) {
+                    for (String uci : uciMoves) {
+                        if (game.tryUciMove(uci) == null) break;
+                    }
+                }
                 chessBoardView.setGame(game);
             }
+        } else {
+            game = new ChessGame();
+            boolean replayed = false;
+            if (uciMoves != null && !uciMoves.isEmpty()) {
+                replayed = true;
+                for (String uci : uciMoves) {
+                    if (game.tryUciMove(uci) == null) {
+                        replayed = false;
+                        break;
+                    }
+                }
+            }
+            if (!replayed && state.containsKey("saved_fen")) {
+                String fen = state.getString("saved_fen");
+                if (fen != null) {
+                    game.loadFen(fen);
+                }
+            }
+            chessBoardView.setGame(game);
         }
         updateHomeAiSubtitle();
         updateUi();
@@ -2214,19 +2183,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     @Override
     protected void onResume() {
         super.onResume();
+        if (soundManager != null) {
+            soundManager.autoResume();
+        }
         if (currentScreen == SCREEN_HOME) {
             startCrownAnimation();
-            boolean hasSavedGame = SavedGameManager.hasSavedGame(this);
-            homeActiveMatchPanel.setVisibility(hasSavedGame ? View.VISIBLE : View.GONE);
-            if (hasSavedGame) {
-                SavedGameManager.SavedGameState savedState = SavedGameManager.loadSavedGame(this);
-                if (savedState != null) {
-                    String modeText = (savedState.gameMode == MODE_PC_VS_PLAYER)
-                            ? "vs Computer (" + savedState.engineElo + " Elo)"
-                            : "2-Player Match";
-                    tvHomeActiveDetail.setText("Move " + savedState.moveNumber + " • " + savedState.turnText + " to move • " + modeText);
-                }
-            }
+            refreshHomeSavedMatchCard();
         }
     }
 
@@ -2234,17 +2196,34 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     protected void onPause() {
         super.onPause();
         stopCrownAnimation();
+        if (soundManager != null) {
+            soundManager.autoPause();
+        }
         if (currentScreen == SCREEN_GAME && game != null && !game.isGameOver() && gameMode != MODE_PUZZLE) {
             SavedGameManager.saveGame(this, game, gameMode, humanSide, engineElo, chessBoardView.isFlipped());
         }
     }
 
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        PieceThemeManager.trimMemory(level);
+        AvatarManager.trimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN || level >= TRIM_MEMORY_RUNNING_CRITICAL) {
+            ChessEngine.releaseTables();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
+        cancelPendingGameTasks();
         dismissActiveDialog();
         stopCrownAnimation();
-        soundManager.release();
+        crownHandler.removeCallbacksAndMessages(null);
+        if (soundManager != null) {
+            soundManager.release();
+        }
         aiExecutor.shutdownNow();
     }
 
@@ -2803,6 +2782,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         }
         if (btnSaveLater != null) {
             btnSaveLater.setOnClickListener(v -> {
+                cancelPendingGameTasks();
                 boolean success = SavedGameManager.saveGame(
                         MainActivity.this, game, gameMode, humanSide, engineElo, chessBoardView.isFlipped()
                 );
@@ -2818,6 +2798,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (btnConfirm != null) {
             btnConfirm.setOnClickListener(v -> {
                 dialog.dismiss();
+                cancelPendingGameTasks();
                 SavedGameManager.clearSavedGame(MainActivity.this);
                 game.reset();
                 chessBoardView.invalidate();
@@ -2834,6 +2815,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
     public void startPuzzle(Puzzle puzzle) {
         if (puzzle == null) return;
+        cancelPendingGameTasks();
         this.currentPuzzle = puzzle;
         this.currentPuzzleStep = 0;
         this.puzzlePlayerMovesCount = 0;
@@ -2859,13 +2841,6 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
 
         updateUi();
         showScreen(SCREEN_GAME);
-
-        int totalPlayerMoves = getPuzzleTotalPlayerMoves();
-        String turnText = (puzzle.toMove == ChessGame.Side.WHITE) ? "White" : "Black";
-        String moveCountText = (totalPlayerMoves == 1) ? "1 move" : (totalPlayerMoves + " moves");
-        showBanner(R.drawable.ic_puzzle, R.color.gold_accent,
-                "Puzzle #" + puzzle.id + " • " + turnText + " to play (" + puzzle.theme + " • " + moveCountText + ")",
-                R.drawable.bg_banner_normal);
     }
 
     private int getPuzzleTotalPlayerMoves() {
@@ -2902,68 +2877,58 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         int totalPlayerMoves = getPuzzleTotalPlayerMoves();
         updateUi();
 
+        final int session = gameSessionId.get();
+
         // 1. Check if the player is currently following the curated solution
         if (!isPuzzleDeviated && currentPuzzleStep < currentPuzzle.solution.size()) {
             String expectedUci = currentPuzzle.solution.get(currentPuzzleStep);
             if (playedUci.equalsIgnoreCase(expectedUci)) {
-                // Correct move played!
                 currentPuzzleStep++;
 
-                // Check if this correct move completes the entire solution
                 if (currentPuzzleStep >= currentPuzzle.solution.size()) {
                     onPuzzleSolved();
                     return;
                 }
 
-                // Opponent counter-move for curated solution
                 chessBoardView.setInputEnabled(false);
-                showBanner(R.drawable.ic_chess, R.color.gold_accent,
-                        "Best move! Opponent is responding (" + PUZZLE_BOT_ELO + " Elo)...", R.drawable.bg_banner_normal);
 
                 mainHandler.postDelayed(() -> {
-                    if (isFinishing() || isDestroyed()) return;
+                    if (isFinishing() || isDestroyed() || session != gameSessionId.get()) return;
                     if (currentPuzzle == null || isPuzzleSolved || isPuzzleFailed) return;
                     if (currentPuzzleStep >= currentPuzzle.solution.size()) return;
 
                     String opponentUci = currentPuzzle.solution.get(currentPuzzleStep);
-                    executePuzzleOpponentMove(opponentUci, true);
+                    executePuzzleOpponentMove(opponentUci, true, session);
                 }, 400);
                 return;
             } else {
-                // First deviation from the winning solution
                 isPuzzleDeviated = true;
             }
         }
 
         // 2. The player has deviated (or made an incorrect move).
-        // Check if player has exhausted all allotted moves right now:
         if (puzzlePlayerMovesCount >= totalPlayerMoves) {
-            // All allotted moves finished, but puzzle was not solved via the winning solution.
             chessBoardView.setInputEnabled(false);
             vibrate(200);
-            showBanner(R.drawable.ic_alert, R.color.red_accent,
-                    "Move limit reached (" + totalPlayerMoves + "/" + totalPlayerMoves + ")! Opponent countering...", R.drawable.bg_banner_check);
-
             triggerPuzzleBotCounterMove();
             return;
         }
 
-        // 3. Player still has remaining moves (puzzlePlayerMovesCount < totalPlayerMoves)!
-        // DO NOT show popup! Bot counters, then gives turn back to player for next move!
+        // 3. Player still has remaining moves: bot counters, then gives turn back to player.
         chessBoardView.setInputEnabled(false);
-        showBanner(R.drawable.ic_chess, R.color.gold_accent,
-                "Opponent is responding (" + PUZZLE_BOT_ELO + " Elo)...", R.drawable.bg_banner_normal);
-
         triggerPuzzleBotCounterMove();
     }
 
-    private void executePuzzleOpponentMove(String opponentUci, boolean fromSolution) {
+    private void executePuzzleOpponentMove(String opponentUci, boolean fromSolution, int session) {
         if (opponentUci == null || opponentUci.length() < 4) return;
+        if (session != gameSessionId.get()) return;
 
         int from = ChessGame.parse(opponentUci.substring(0, 2));
         int to = ChessGame.parse(opponentUci.substring(2, 4));
+        if (from < 0 || to < 0) return;
 
         chessBoardView.animateAiMove(from, to, () -> {
+            if (isFinishing() || isDestroyed() || session != gameSessionId.get()) return;
             ChessGame.MoveEvent oppEvent = game.tryUciMove(opponentUci);
             if (oppEvent != null) {
                 soundManager.play(oppEvent);
@@ -2976,7 +2941,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             }
             updateUi();
 
-            if (fromSolution && currentPuzzleStep >= currentPuzzle.solution.size()) {
+            if (fromSolution && currentPuzzle != null && currentPuzzleStep >= currentPuzzle.solution.size()) {
                 onPuzzleSolved();
                 return;
             }
@@ -2984,16 +2949,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             int totalPlayerMoves = getPuzzleTotalPlayerMoves();
             boolean hasLegalMoves = game.hasLegalMoves(game.sideToMove());
             if (!hasLegalMoves) {
-                // No legal moves left (checkmated or stalemated)
                 onPuzzleFailed();
                 return;
             }
 
             if (puzzlePlayerMovesCount < totalPlayerMoves) {
                 chessBoardView.setInputEnabled(true);
-                int nextPlayerMove = puzzlePlayerMovesCount + 1;
-                showBanner(R.drawable.ic_puzzle, R.color.gold_accent,
-                        "Your turn — find move " + nextPlayerMove + " of " + totalPlayerMoves + "!", R.drawable.bg_banner_normal);
             } else {
                 onPuzzleFailed();
             }
@@ -3001,10 +2962,21 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
     }
 
     private void triggerPuzzleBotCounterMove() {
-        aiExecutor.execute(() -> {
-            String botMoveUci = ChessEngine.computeBestMove(game, PUZZLE_BOT_ELO);
+        if (activeAiTask != null) {
+            activeAiTask.cancel(true);
+            activeAiTask = null;
+        }
+
+        final int session = gameSessionId.get();
+        final ChessGame gameSnapshot = game.copy();
+
+        activeAiTask = aiExecutor.submit(() -> {
+            String botMoveUci = ChessEngine.computeBestMove(gameSnapshot, PUZZLE_BOT_ELO);
+            if (Thread.currentThread().isInterrupted() || session != gameSessionId.get()) {
+                return;
+            }
             if (botMoveUci == null) {
-                List<ChessGame.Move> legalMoves = game.legal(game.sideToMove());
+                List<ChessGame.Move> legalMoves = gameSnapshot.legal(gameSnapshot.sideToMove());
                 if (!legalMoves.isEmpty()) {
                     botMoveUci = legalMoves.get(0).uci();
                 }
@@ -3012,11 +2984,14 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
             final String finalBotUci = botMoveUci;
 
             mainHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
+                if (isFinishing() || isDestroyed() || session != gameSessionId.get()
+                        || currentScreen != SCREEN_GAME || gameMode != MODE_PUZZLE) {
+                    return;
+                }
                 if (currentPuzzle == null || isPuzzleSolved || isPuzzleFailed) return;
 
                 if (finalBotUci != null && finalBotUci.length() >= 4) {
-                    executePuzzleOpponentMove(finalBotUci, false);
+                    executePuzzleOpponentMove(finalBotUci, false, session);
                 } else {
                     updateUi();
                     int totalPlayerMoves = getPuzzleTotalPlayerMoves();
@@ -3038,16 +3013,16 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         vibrate(200);
         PuzzleManager.markLevelCompleted(this, currentPuzzle.id);
         chessBoardView.setInputEnabled(false);
-        showBanner(R.drawable.ic_trophy, R.color.gold_accent,
-                "Puzzle Solved! Excellent tactic!", R.drawable.bg_banner_victory);
         updatePuzzlesProgressUi();
         if (puzzleAdapter != null) {
             puzzleAdapter.notifyDataSetChanged();
         }
 
+        final int session = gameSessionId.get();
+        final Puzzle solved = currentPuzzle;
         mainHandler.postDelayed(() -> {
-            if (!isFinishing() && !isDestroyed()) {
-                showPuzzleSolvedDialog(currentPuzzle);
+            if (!isFinishing() && !isDestroyed() && session == gameSessionId.get() && currentScreen == SCREEN_GAME) {
+                showPuzzleSolvedDialog(solved);
             }
         }, 600);
     }
@@ -3058,12 +3033,12 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         soundManager.play(ChessGame.MoveEvent.DRAW);
         vibrate(250);
         chessBoardView.setInputEnabled(false);
-        showBanner(R.drawable.ic_alert, R.color.red_accent,
-                "Puzzle Failed! You lost this puzzle.", R.drawable.bg_banner_check);
 
+        final int session = gameSessionId.get();
+        final Puzzle failed = currentPuzzle;
         mainHandler.postDelayed(() -> {
-            if (!isFinishing() && !isDestroyed()) {
-                showPuzzleFailedDialog(currentPuzzle);
+            if (!isFinishing() && !isDestroyed() && session == gameSessionId.get() && currentScreen == SCREEN_GAME) {
+                showPuzzleFailedDialog(failed);
             }
         }, 700);
     }
@@ -3209,6 +3184,7 @@ public class MainActivity extends AppCompatActivity implements ChessBoardView.Bo
         if (btnExit != null) {
             btnExit.setOnClickListener(v -> {
                 dialog.dismiss();
+                cancelPendingGameTasks();
                 showScreen(SCREEN_PUZZLES_LIST);
             });
         }

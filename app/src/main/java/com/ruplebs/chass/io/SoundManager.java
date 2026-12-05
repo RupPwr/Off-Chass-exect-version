@@ -15,6 +15,7 @@ public final class SoundManager {
     private final int sndVictory;
     private final int sndGameOver;
     private boolean enabled = true;
+    private volatile boolean released = false;
 
     public SoundManager(Context context) {
         AudioAttributes attrs = new AudioAttributes.Builder()
@@ -43,8 +44,24 @@ public final class SoundManager {
         return enabled;
     }
 
+    public void autoPause() {
+        if (!released) {
+            try {
+                soundPool.autoPause();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    public void autoResume() {
+        if (!released) {
+            try {
+                soundPool.autoResume();
+            } catch (Exception ignored) {}
+        }
+    }
+
     public void play(ChessGame.MoveEvent event) {
-        if (!enabled || event == null) return;
+        if (!enabled || released || event == null) return;
         switch (event) {
             case NORMAL:
                 playSample(sndMove);
@@ -71,12 +88,19 @@ public final class SoundManager {
     }
 
     private void playSample(int soundId) {
-        if (soundId != 0) {
-            soundPool.play(soundId, 1.0f, 1.0f, 1, 0, 1.0f);
+        if (!released && soundId != 0) {
+            try {
+                soundPool.play(soundId, 1.0f, 1.0f, 1, 0, 1.0f);
+            } catch (Exception ignored) {}
         }
     }
 
     public void release() {
-        soundPool.release();
+        if (!released) {
+            released = true;
+            try {
+                soundPool.release();
+            } catch (Exception ignored) {}
+        }
     }
 }

@@ -4,8 +4,6 @@
     android:id="@+id/mainRootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
-    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <!-- ======================================================== -->
@@ -2144,6 +2142,7 @@
                     <ImageView
                         android:layout_width="24dp"
                         android:layout_height="24dp"
+                        android:importantForAccessibility="no"
                         android:src="@drawable/ic_puzzle"
                         app:tint="@color/gold_accent" />
 
@@ -2285,6 +2284,7 @@
         android:layout_width="match_parent"
         android:layout_height="58dp"
         android:background="@drawable/bg_bottom_nav"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 

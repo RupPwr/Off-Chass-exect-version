@@ -42,10 +42,11 @@
     public static ** valueOf(java.lang.String);
 }
 
-# Strip debug, verbose, and info logging statements in release builds for production privacy and performance
+# Strip debug, verbose, info, and warning logging statements in release builds for production privacy and performance
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
     public static int v(...);
     public static int d(...);
     public static int i(...);
+    public static int w(...);
 }

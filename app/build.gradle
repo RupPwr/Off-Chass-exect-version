@@ -11,6 +11,7 @@ android {
         targetSdk 36
         versionCode 9
         versionName '2.1.0'
+        resourceConfigurations += ['en']
     }
     signingConfigs {
         release {
@@ -28,7 +29,7 @@ android {
             }
         }
     }
-    buildFeatures { buildConfig true }
+    buildFeatures { buildConfig false }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -39,6 +40,7 @@ android {
             if (keystoreConfigFile.exists()) {
                 signingConfig signingConfigs.release
             }
+            debuggable false
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -56,8 +58,6 @@ dependencies {
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
 
-    // AndroidSVG for high-fidelity SVG rendering of profile avatars
+    // AndroidSVG for high-fidelity SVG rendering of profile avatars and chess pieces
     implementation 'com.caverock:androidsvg-aar:1.4'
-
-    testImplementation 'junit:junit:4.13.2'
 }

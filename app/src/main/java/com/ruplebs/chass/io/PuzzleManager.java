@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ public final class PuzzleManager {
     private static final String KEY_SOLVED_PREFIX = "key_puzzle_solved_";
 
     private static List<Puzzle> cachedPuzzles = null;
+    private static volatile boolean legacyMigrationDone = false;
 
     private PuzzleManager() {}
 
@@ -35,48 +37,60 @@ public final class PuzzleManager {
     }
 
     /**
-     * Seamlessly migrates legacy unscoped or user-scoped puzzle progress to the local "u_guest" storage.
+     * Seamlessly migrates legacy unscoped or user-scoped puzzle progress to the local "u_guest" storage once.
      */
-    private static void checkAndMigrateLegacyProgress(Context context, SharedPreferences prefs, String userKey) {
-        String userUnlockedKey = userKey + "_" + KEY_UNLOCKED_LEVEL;
-
-        // 1. Migrate unscoped legacy keys (version < 9)
-        if (!prefs.contains(userUnlockedKey) && prefs.contains(KEY_UNLOCKED_LEVEL)) {
-            int legacyUnlocked = prefs.getInt(KEY_UNLOCKED_LEVEL, 1);
-            SharedPreferences.Editor editor = prefs.edit();
-            editor.putInt(userUnlockedKey, legacyUnlocked);
-            for (int i = 1; i <= 100; i++) {
-                String legacySolvedKey = KEY_SOLVED_PREFIX + i;
-                if (prefs.getBoolean(legacySolvedKey, false)) {
-                    editor.putBoolean(userKey + "_" + KEY_SOLVED_PREFIX + i, true);
-                }
-            }
-            editor.apply();
+    private static void checkAndMigrateLegacyProgress(SharedPreferences prefs, String userKey) {
+        if (legacyMigrationDone && getActiveUserKey().equals(userKey)) {
+            return;
         }
-
-        // 2. Fallback check: If u_guest has default level 1, search all keys in prefs for any previous u_<uid> progress on test devices
-        if (prefs.getInt(userUnlockedKey, 1) <= 1) {
-            Map<String, ?> all = prefs.getAll();
-            int maxUnlocked = 1;
-            String bestKeyPrefix = null;
-            for (String key : all.keySet()) {
-                if (key.startsWith("u_") && key.endsWith("_" + KEY_UNLOCKED_LEVEL) && !key.equals(userUnlockedKey)) {
-                    Object val = all.get(key);
-                    if (val instanceof Integer && ((Integer) val) > maxUnlocked) {
-                        maxUnlocked = (Integer) val;
-                        bestKeyPrefix = key.substring(0, key.indexOf("_" + KEY_UNLOCKED_LEVEL));
-                    }
-                }
+        synchronized (PuzzleManager.class) {
+            if (legacyMigrationDone && getActiveUserKey().equals(userKey)) {
+                return;
             }
-            if (bestKeyPrefix != null && maxUnlocked > 1) {
+            String userUnlockedKey = userKey + "_" + KEY_UNLOCKED_LEVEL;
+
+            // 1. Migrate unscoped legacy keys (version < 9)
+            if (!prefs.contains(userUnlockedKey) && prefs.contains(KEY_UNLOCKED_LEVEL)) {
+                int legacyUnlocked = prefs.getInt(KEY_UNLOCKED_LEVEL, 1);
                 SharedPreferences.Editor editor = prefs.edit();
-                editor.putInt(userUnlockedKey, maxUnlocked);
+                editor.putInt(userUnlockedKey, legacyUnlocked);
                 for (int i = 1; i <= 100; i++) {
-                    if (prefs.getBoolean(bestKeyPrefix + "_" + KEY_SOLVED_PREFIX + i, false)) {
+                    String legacySolvedKey = KEY_SOLVED_PREFIX + i;
+                    if (prefs.getBoolean(legacySolvedKey, false)) {
                         editor.putBoolean(userKey + "_" + KEY_SOLVED_PREFIX + i, true);
                     }
                 }
                 editor.apply();
+            }
+
+            // 2. Fallback check: If u_guest has default level 1, check for previous u_<uid> progress
+            if (prefs.getInt(userUnlockedKey, 1) <= 1) {
+                Map<String, ?> all = prefs.getAll();
+                int maxUnlocked = 1;
+                String bestKeyPrefix = null;
+                for (String key : all.keySet()) {
+                    if (key.startsWith("u_") && key.endsWith("_" + KEY_UNLOCKED_LEVEL) && !key.equals(userUnlockedKey)) {
+                        Object val = all.get(key);
+                        if (val instanceof Integer && ((Integer) val) > maxUnlocked) {
+                            maxUnlocked = (Integer) val;
+                            bestKeyPrefix = key.substring(0, key.indexOf("_" + KEY_UNLOCKED_LEVEL));
+                        }
+                    }
+                }
+                if (bestKeyPrefix != null && maxUnlocked > 1) {
+                    SharedPreferences.Editor editor = prefs.edit();
+                    editor.putInt(userUnlockedKey, maxUnlocked);
+                    for (int i = 1; i <= 100; i++) {
+                        if (prefs.getBoolean(bestKeyPrefix + "_" + KEY_SOLVED_PREFIX + i, false)) {
+                            editor.putBoolean(userKey + "_" + KEY_SOLVED_PREFIX + i, true);
+                        }
+                    }
+                    editor.apply();
+                }
+            }
+
+            if (getActiveUserKey().equals(userKey)) {
+                legacyMigrationDone = true;
             }
         }
     }
@@ -88,16 +102,20 @@ public final class PuzzleManager {
         if (cachedPuzzles != null && !cachedPuzzles.isEmpty()) {
             return cachedPuzzles;
         }
+        if (context == null) {
+            return Collections.emptyList();
+        }
 
         List<Puzzle> list = new ArrayList<>();
-        try {
-            InputStream is = context.getAssets().open("puzzles.json");
-            int size = is.available();
-            byte[] buffer = new byte[size];
-            is.read(buffer);
-            is.close();
+        try (InputStream is = context.getAssets().open("puzzles.json");
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] chunk = new byte[4096];
+            int bytesRead;
+            while ((bytesRead = is.read(chunk)) != -1) {
+                bos.write(chunk, 0, bytesRead);
+            }
 
-            String jsonStr = new String(buffer, StandardCharsets.UTF_8);
+            String jsonStr = bos.toString(StandardCharsets.UTF_8.name());
             JSONArray array = new JSONArray(jsonStr);
 
             for (int i = 0; i < array.length(); i++) {
@@ -117,12 +135,15 @@ public final class PuzzleManager {
 
                 list.add(new Puzzle(id, title, theme, difficulty, fen, solution, rating));
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (Exception ignored) {
+            // Return empty or partial list safely without crashing
         }
 
-        cachedPuzzles = Collections.unmodifiableList(list);
-        return cachedPuzzles;
+        if (!list.isEmpty()) {
+            cachedPuzzles = Collections.unmodifiableList(list);
+            return cachedPuzzles;
+        }
+        return Collections.emptyList();
     }
 
     /**
@@ -150,7 +171,7 @@ public final class PuzzleManager {
     public static int getUnlockedLevel(Context context, String userKey) {
         if (context == null) return 1;
         SharedPreferences prefs = getPrefs(context);
-        checkAndMigrateLegacyProgress(context, prefs, userKey);
+        checkAndMigrateLegacyProgress(prefs, userKey);
         return Math.max(1, Math.min(100, prefs.getInt(userKey + "_" + KEY_UNLOCKED_LEVEL, 1)));
     }
 
@@ -171,7 +192,7 @@ public final class PuzzleManager {
     public static boolean isLevelCompleted(Context context, String userKey, int level) {
         if (context == null) return false;
         SharedPreferences prefs = getPrefs(context);
-        checkAndMigrateLegacyProgress(context, prefs, userKey);
+        checkAndMigrateLegacyProgress(prefs, userKey);
         return prefs.getBoolean(userKey + "_" + KEY_SOLVED_PREFIX + level, false);
     }
 
@@ -182,7 +203,7 @@ public final class PuzzleManager {
         if (context == null || level < 1 || level > 100) return;
         String userKey = getActiveUserKey();
         SharedPreferences prefs = getPrefs(context);
-        checkAndMigrateLegacyProgress(context, prefs, userKey);
+        checkAndMigrateLegacyProgress(prefs, userKey);
 
         SharedPreferences.Editor editor = prefs.edit();
         editor.putBoolean(userKey + "_" + KEY_SOLVED_PREFIX + level, true);
@@ -214,7 +235,7 @@ public final class PuzzleManager {
         int count = 0;
         List<Puzzle> all = getAllPuzzles(context);
         SharedPreferences prefs = getPrefs(context);
-        checkAndMigrateLegacyProgress(context, prefs, userKey);
+        checkAndMigrateLegacyProgress(prefs, userKey);
         for (Puzzle p : all) {
             if (prefs.getBoolean(userKey + "_" + KEY_SOLVED_PREFIX + p.id, false)) {
                 count++;
@@ -230,7 +251,7 @@ public final class PuzzleManager {
         List<Integer> list = new ArrayList<>();
         if (context == null) return list;
         SharedPreferences prefs = getPrefs(context);
-        checkAndMigrateLegacyProgress(context, prefs, userKey);
+        checkAndMigrateLegacyProgress(prefs, userKey);
         for (int i = 1; i <= 100; i++) {
             if (prefs.getBoolean(userKey + "_" + KEY_SOLVED_PREFIX + i, false)) {
                 list.add(i);

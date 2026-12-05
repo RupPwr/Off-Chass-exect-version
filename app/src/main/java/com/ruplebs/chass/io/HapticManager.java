@@ -4,6 +4,7 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.os.Build;
 import android.os.SystemClock;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -11,19 +12,22 @@ import android.os.VibratorManager;
 /**
  * हैप्टिक वाइब्रेशन प्रबंधक (Haptic Feedback Manager):
  * चेस ऐप के सभी स्पर्शनीय फीडबैक (Piece Move, Capture, Check, Checkmate, Selection, Error)
- * को सभी Android संस्करणों (Android 8 से Android 14+) पर बिना किसी देरी या डुप्लिकेट ट्रिगर के प्रबंधित करता है।
+ * को सभी Android संस्करणों (Android 8 से Android 16+) पर बिना किसी देरी या डुप्लिकेट ट्रिगर के प्रबंधित करता है।
  */
 public final class HapticManager {
 
     private final Vibrator vibrator;
+    private final boolean hasHardwareVibrator;
     private final AudioAttributes hapticAudioAttributes;
+    private final VibrationAttributes vibrationAttributes;
     private boolean enabled = true;
     private long lastVibrateTime = 0L;
     private static final long DEBOUNCE_WINDOW_MS = 35L; // डुप्लिकेट ट्रिगर्स रोकने के लिए न्यूनतम अंतराल
 
     /**
-     * हैप्टिक प्रबंधक का कंस्ट्रक्टर: डिवाइस संगतता के अनुसार उपयुक्त वाइब्रेटर और ऑडियो एट्रिब्यूट्स तैयार करता है।
+     * हैप्टिक प्रबंधक का कंस्ट्रक्टर: डिवाइस संगतता के अनुसार उपयुक्त वाइब्रेटर और एट्रिब्यूट्स तैयार करता है।
      */
+    @SuppressWarnings("deprecation")
     public HapticManager(Context context) {
         Vibrator v = null;
         if (context != null) {
@@ -44,11 +48,24 @@ public final class HapticManager {
         }
         this.vibrator = v;
 
-        AudioAttributes attrs = new AudioAttributes.Builder()
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .build();
-        this.hapticAudioAttributes = attrs;
+        boolean hasVib = false;
+        if (v != null) {
+            try {
+                hasVib = v.hasVibrator();
+            } catch (Throwable ignored) {}
+        }
+        this.hasHardwareVibrator = hasVib;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            this.vibrationAttributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH);
+            this.hapticAudioAttributes = null;
+        } else {
+            this.vibrationAttributes = null;
+            this.hapticAudioAttributes = new AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .build();
+        }
     }
 
     /**
@@ -56,7 +73,7 @@ public final class HapticManager {
      */
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
-        if (!enabled && vibrator != null) {
+        if (!enabled && vibrator != null && hasHardwareVibrator) {
             try {
                 vibrator.cancel();
             } catch (Throwable ignored) {}
@@ -74,7 +91,7 @@ public final class HapticManager {
      * चेस मूव इवेंट (सामान्य चाल, कैप्चर, चेक, चेकमेट आदि) के आधार पर उपयुक्त हैप्टिक फीडबैक चलाता है।
      */
     public void play(ChessGame.MoveEvent event) {
-        if (!enabled || event == null) return;
+        if (!enabled || !hasHardwareVibrator || event == null) return;
 
         switch (event) {
             case NORMAL:
@@ -130,7 +147,7 @@ public final class HapticManager {
         } else {
             long[] timings = new long[]{0, 35, 45, 40};
             int[] amplitudes = new int[]{0, 200, 0, 240};
-            executeWaveform(timings, amplitudes, 90L);
+            executeWaveform(timings, amplitudes);
         }
     }
 
@@ -140,7 +157,7 @@ public final class HapticManager {
     public void playCheckmate() {
         long[] timings = new long[]{0, 50, 45, 70, 55, 120};
         int[] amplitudes = new int[]{0, 200, 0, 230, 0, 255};
-        executeWaveform(timings, amplitudes, 220L);
+        executeWaveform(timings, amplitudes);
     }
 
     /**
@@ -149,7 +166,7 @@ public final class HapticManager {
     public void playPromotion() {
         long[] timings = new long[]{0, 40, 40, 60};
         int[] amplitudes = new int[]{0, 180, 0, 240};
-        executeWaveform(timings, amplitudes, 80L);
+        executeWaveform(timings, amplitudes);
     }
 
     /**
@@ -174,110 +191,67 @@ public final class HapticManager {
      * कस्टम मिलीसेकंड अवधि के लिए सुरक्षित वाइब्रेशन चलाता है।
      */
     public void vibrateCustom(long ms) {
-        if (!enabled || vibrator == null || ms <= 0) return;
+        if (!canVibrateNow() || ms <= 0) return;
         try {
-            if (!vibrator.hasVibrator()) return;
-        } catch (Throwable ignored) {
-            return;
-        }
-
-        long now = SystemClock.uptimeMillis();
-        if (now - lastVibrateTime < DEBOUNCE_WINDOW_MS) return;
-        lastVibrateTime = now;
-
-        try {
-            VibrationEffect effect = VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE);
-            if (hapticAudioAttributes != null) {
-                vibrator.vibrate(effect, hapticAudioAttributes);
-            } else {
-                vibrator.vibrate(effect);
-            }
+            dispatchVibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
         } catch (Throwable ignored) {}
+    }
+
+    private boolean canVibrateNow() {
+        if (!enabled || vibrator == null || !hasHardwareVibrator) return false;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastVibrateTime < DEBOUNCE_WINDOW_MS) return false;
+        lastVibrateTime = now;
+        return true;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void dispatchVibrate(VibrationEffect effect) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && vibrationAttributes != null) {
+            vibrator.vibrate(effect, vibrationAttributes);
+        } else if (hapticAudioAttributes != null) {
+            vibrator.vibrate(effect, hapticAudioAttributes);
+        } else {
+            vibrator.vibrate(effect);
+        }
     }
 
     /**
      * हार्डवेयर प्री-डिफ़ाइंड इफ़ेक्ट या वन-शॉट वाइब्रेशन को सुरक्षित रूप से निष्पादित करता है।
      */
     private void executePredefined(int effectId, long fallbackDurationMs, int fallbackAmplitude) {
-        if (!enabled || vibrator == null) return;
-        try {
-            if (!vibrator.hasVibrator()) return;
-        } catch (Throwable ignored) {
-            return;
-        }
-
-        long now = SystemClock.uptimeMillis();
-        if (now - lastVibrateTime < DEBOUNCE_WINDOW_MS) return;
-        lastVibrateTime = now;
+        if (!canVibrateNow()) return;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
-                VibrationEffect effect = VibrationEffect.createPredefined(effectId);
-                if (hapticAudioAttributes != null) {
-                    vibrator.vibrate(effect, hapticAudioAttributes);
-                } else {
-                    vibrator.vibrate(effect);
-                }
+                dispatchVibrate(VibrationEffect.createPredefined(effectId));
                 return;
             } catch (Throwable ignored) {}
         }
-        executeOneShot(fallbackDurationMs, fallbackAmplitude);
+        try {
+            int amp = Math.max(1, Math.min(255, fallbackAmplitude));
+            dispatchVibrate(VibrationEffect.createOneShot(fallbackDurationMs, amp));
+        } catch (Throwable ignored) {}
     }
 
     private void executeOneShot(long durationMs, int amplitude) {
-        if (!enabled || vibrator == null) return;
-        try {
-            if (!vibrator.hasVibrator()) return;
-        } catch (Throwable ignored) {
-            return;
-        }
-
-        long now = SystemClock.uptimeMillis();
-        if (now - lastVibrateTime < DEBOUNCE_WINDOW_MS) return;
-        lastVibrateTime = now;
-
+        if (!canVibrateNow()) return;
         try {
             int amp = Math.max(1, Math.min(255, amplitude));
-            VibrationEffect effect = VibrationEffect.createOneShot(durationMs, amp);
-            if (hapticAudioAttributes != null) {
-                vibrator.vibrate(effect, hapticAudioAttributes);
-            } else {
-                vibrator.vibrate(effect);
-            }
+            dispatchVibrate(VibrationEffect.createOneShot(durationMs, amp));
         } catch (Throwable ignored) {}
     }
 
     /**
      * बहु-चरणीय वेवफॉर्म वाइब्रेशन को सुरक्षित रूप से निष्पादित करता है।
      */
-    private void executeWaveform(long[] timings, int[] amplitudes, long fallbackMs) {
-        if (!enabled || vibrator == null) return;
+    private void executeWaveform(long[] timings, int[] amplitudes) {
+        if (!canVibrateNow()) return;
         try {
-            if (!vibrator.hasVibrator()) return;
-        } catch (Throwable ignored) {
-            return;
-        }
-
-        long now = SystemClock.uptimeMillis();
-        if (now - lastVibrateTime < DEBOUNCE_WINDOW_MS) return;
-        lastVibrateTime = now;
-
-        try {
-            if (amplitudes != null && amplitudes.length == timings.length) {
-                VibrationEffect effect = VibrationEffect.createWaveform(timings, amplitudes, -1);
-                if (hapticAudioAttributes != null) {
-                    vibrator.vibrate(effect, hapticAudioAttributes);
-                } else {
-                    vibrator.vibrate(effect);
-                }
-            } else {
-                VibrationEffect effect = VibrationEffect.createWaveform(timings, -1);
-                if (hapticAudioAttributes != null) {
-                    vibrator.vibrate(effect, hapticAudioAttributes);
-                } else {
-                    vibrator.vibrate(effect);
-                }
-            }
+            VibrationEffect effect = (amplitudes != null && amplitudes.length == timings.length)
+                    ? VibrationEffect.createWaveform(timings, amplitudes, -1)
+                    : VibrationEffect.createWaveform(timings, -1);
+            dispatchVibrate(effect);
         } catch (Throwable ignored) {}
     }
 }

@@ -1,11 +1,11 @@
 package com.ruplebs.chass.io;
 
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.util.Log;
 import android.util.LruCache;
 
 import androidx.core.content.ContextCompat;
@@ -15,8 +15,6 @@ import com.caverock.androidsvg.SVG;
 import java.io.InputStream;
 
 public final class PieceThemeManager {
-
-    private static final String TAG = "PieceThemeManager";
 
     public static final int THEME_NEO = 0;
     public static final int THEME_ALPHA = 1;
@@ -62,8 +60,22 @@ public final class PieceThemeManager {
             "cardinal"
     };
 
-    // Cache of rendered bitmaps: key = folder + "_" + piece + "_" + sizePx
-    private static final LruCache<String, Bitmap> BITMAP_CACHE = new LruCache<>(144);
+    private static final int DEFAULT_RENDER_SIZE_PX = 192;
+
+    // Adaptive byte-bounded cache (in KB): scales cleanly across low-RAM and flagship devices
+    private static final int CACHE_SIZE_KB = computeCacheSizeKb();
+    private static final LruCache<String, Bitmap> BITMAP_CACHE = new LruCache<String, Bitmap>(CACHE_SIZE_KB) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return Math.max(1, value.getByteCount() / 1024);
+        }
+    };
+
+    private static int computeCacheSizeKb() {
+        long maxMemoryKb = Runtime.getRuntime().maxMemory() / 1024L;
+        int targetKb = (int) (maxMemoryKb / 16L);
+        return Math.max(2048, Math.min(targetKb, 12288));
+    }
 
     private PieceThemeManager() {}
 
@@ -76,6 +88,27 @@ public final class PieceThemeManager {
             return THEME_NAMES[themeIndex];
         }
         return THEME_NAMES[0];
+    }
+
+    public static void trimMemory(int level) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                || level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            BITMAP_CACHE.evictAll();
+        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            BITMAP_CACHE.trimToSize(CACHE_SIZE_KB / 2);
+        }
+    }
+
+    public static void clearCache() {
+        BITMAP_CACHE.evictAll();
+    }
+
+    private static int quantizeSizePx(int requestedPx) {
+        if (requestedPx <= 64) return 64;
+        if (requestedPx <= 96) return 96;
+        if (requestedPx <= 128) return 128;
+        if (requestedPx <= 192) return 192;
+        return 256;
     }
 
     public static String getPieceSvgFileName(char piece) {
@@ -107,6 +140,10 @@ public final class PieceThemeManager {
     }
 
     public static Drawable getDrawable(Context context, char piece, int themeIndex) {
+        return getDrawable(context, piece, themeIndex, DEFAULT_RENDER_SIZE_PX);
+    }
+
+    public static Drawable getDrawable(Context context, char piece, int themeIndex, int targetSizePx) {
         if (context == null) return null;
 
         // Theme 0: Neo (optimized high-res PNG drawables)
@@ -130,7 +167,7 @@ public final class PieceThemeManager {
         }
 
         // Themes 2-11 (or fallback): SVG assets loaded via AndroidSVG
-        Bitmap bmp = loadSvgBitmap(context, piece, themeIndex, 256);
+        Bitmap bmp = loadSvgBitmap(context, piece, themeIndex, quantizeSizePx(targetSizePx));
         if (bmp != null) {
             return new BitmapDrawable(context.getResources(), bmp);
         }
@@ -151,8 +188,8 @@ public final class PieceThemeManager {
             themeIndex = 0;
         }
 
-        if (themeIndex == THEME_NEO) {
-            int resId = getNeoDrawableRes(piece);
+        if (themeIndex == THEME_NEO || themeIndex == THEME_ALPHA) {
+            int resId = (themeIndex == THEME_ALPHA) ? getAlphaDrawableRes(piece) : getNeoDrawableRes(piece);
             if (resId != 0) {
                 Drawable d = ContextCompat.getDrawable(context, resId);
                 if (d instanceof BitmapDrawable) {
@@ -161,11 +198,12 @@ public final class PieceThemeManager {
             }
         }
 
+        int safeSize = quantizeSizePx(sizePx);
         String folder = THEME_FOLDER_NAMES[themeIndex];
         String fileName = getPieceSvgFileName(piece);
         if (fileName == null) return null;
 
-        String cacheKey = folder + "_" + piece + "_" + sizePx;
+        String cacheKey = folder + "_" + piece + "_" + safeSize;
         Bitmap cached = BITMAP_CACHE.get(cacheKey);
         if (cached != null && !cached.isRecycled()) {
             return cached;
@@ -176,17 +214,16 @@ public final class PieceThemeManager {
             SVG svg = SVG.getFromInputStream(is);
             if (svg == null) return null;
 
-            svg.setDocumentWidth(sizePx);
-            svg.setDocumentHeight(sizePx);
+            svg.setDocumentWidth(safeSize);
+            svg.setDocumentHeight(safeSize);
 
-            Bitmap bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
+            Bitmap bitmap = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
             svg.renderToCanvas(canvas);
 
             BITMAP_CACHE.put(cacheKey, bitmap);
             return bitmap;
-        } catch (Exception e) {
-            Log.e(TAG, "Error loading piece SVG: " + assetPath, e);
+        } catch (Exception | OutOfMemoryError ignored) {
             return null;
         }
     }

@@ -1,21 +1,19 @@
 package com.ruplebs.chass.io;
 
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
-import android.util.Log;
+import android.util.LruCache;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.drawable.RoundedBitmapDrawable;
-import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 
 import com.caverock.androidsvg.SVG;
-import com.caverock.androidsvg.SVGParseException;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -27,11 +25,9 @@ import java.util.Map;
 /**
  * Manages loading, caching, and circular rendering of the 9 SVG animal profile avatars.
  * Ensures strict aspect ratio preservation, anti-aliased circular masking,
- * zero distortion/clipping, and instantaneous performance via an in-memory LRU cache.
+ * zero distortion/clipping, and low memory overhead via a byte-bounded in-memory LRU cache.
  */
 public final class AvatarManager {
-
-    private static final String TAG = "AvatarManager";
 
     public static final String AVATAR_LION = "avatar_lion";
     public static final String AVATAR_BEAR = "avatar_bear";
@@ -80,17 +76,37 @@ public final class AvatarManager {
         AVATAR_LIST = Collections.unmodifiableList(new ArrayList<>(map.values()));
     }
 
-    // Memory cache for rendered circular bitmaps: key = avatarId + "_" + sizePx
-    private static final Map<String, Bitmap> BITMAP_CACHE = Collections.synchronizedMap(
-            new LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
-                    return size() > 36;
-                }
-            }
-    );
+    // Byte-bounded LRU cache (in KB, max 3 MB) for rendered circular bitmaps: key = avatarId + "_" + sizePx
+    private static final int CACHE_SIZE_KB = 3072;
+    private static final LruCache<String, Bitmap> BITMAP_CACHE = new LruCache<String, Bitmap>(CACHE_SIZE_KB) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return Math.max(1, value.getByteCount() / 1024);
+        }
+    };
 
     private AvatarManager() {}
+
+    public static void trimMemory(int level) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                || level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            BITMAP_CACHE.evictAll();
+        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            BITMAP_CACHE.trimToSize(CACHE_SIZE_KB / 2);
+        }
+    }
+
+    public static void clearCache() {
+        BITMAP_CACHE.evictAll();
+    }
+
+    private static int quantizeSizePx(int targetSizePx) {
+        int clamped = Math.max(32, Math.min(targetSizePx, 512));
+        if (clamped <= 96) return 96;
+        if (clamped <= 144) return 144;
+        if (clamped <= 192) return 192;
+        return 256;
+    }
 
     /**
      * Returns the unmodifiable list of all 9 avatar descriptions.
@@ -136,23 +152,16 @@ public final class AvatarManager {
     }
 
     /**
-     * Loads the raw square Bitmap rendered from the SVG asset.
+     * Renders the raw square SVG Bitmap on demand (not stored separately in cache).
      */
     @Nullable
     public static Bitmap loadRawSvgBitmap(@NonNull Context context, @Nullable String avatarId, int targetSizePx) {
         String safeId = sanitizeAvatarId(avatarId);
-        int size = Math.max(32, Math.min(targetSizePx, 1024));
-        String cacheKey = "raw_" + safeId + "_" + size;
-
-        Bitmap cached = BITMAP_CACHE.get(cacheKey);
-        if (cached != null && !cached.isRecycled()) {
-            return cached;
-        }
+        int size = quantizeSizePx(targetSizePx);
 
         try (InputStream is = context.getAssets().open("avatars/" + safeId + ".svg")) {
             SVG svg = SVG.getFromInputStream(is);
             if (svg == null) {
-                Log.w(TAG, "SVG parse returned null for " + safeId);
                 return null;
             }
 
@@ -162,26 +171,21 @@ public final class AvatarManager {
             Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
             svg.renderToCanvas(canvas);
-
-            BITMAP_CACHE.put(cacheKey, bitmap);
             return bitmap;
-        } catch (SVGParseException e) {
-            Log.e(TAG, "Failed to parse SVG: " + safeId, e);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to load SVG asset: " + safeId, e);
+        } catch (Exception | OutOfMemoryError ignored) {
+            return null;
         }
-        return null;
     }
 
     /**
      * Renders the SVG into a high-fidelity, anti-aliased circular profile Bitmap.
-     * The square gradient background is smoothly clipped into a perfect circle with zero distortion.
+     * Caches only the final circular bitmap to minimize memory footprint.
      */
     @Nullable
     public static Bitmap getCircularAvatarBitmap(@NonNull Context context, @Nullable String avatarId, int targetSizePx) {
         String safeId = sanitizeAvatarId(avatarId);
-        int size = Math.max(32, Math.min(targetSizePx, 1024));
-        String cacheKey = "circle_" + safeId + "_" + size;
+        int size = quantizeSizePx(targetSizePx);
+        String cacheKey = safeId + "_" + size;
 
         Bitmap cached = BITMAP_CACHE.get(cacheKey);
         if (cached != null && !cached.isRecycled()) {
@@ -193,18 +197,24 @@ public final class AvatarManager {
             return null;
         }
 
-        Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(output);
+        try {
+            Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(output);
 
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        float radius = size / 2.0f;
-        canvas.drawCircle(radius, radius, radius, paint);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            float radius = size / 2.0f;
+            canvas.drawCircle(radius, radius, radius, paint);
 
-        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
-        canvas.drawBitmap(raw, 0, 0, paint);
+            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+            canvas.drawBitmap(raw, 0, 0, paint);
 
-        BITMAP_CACHE.put(cacheKey, output);
-        return output;
+            BITMAP_CACHE.put(cacheKey, output);
+            return output;
+        } catch (OutOfMemoryError ignored) {
+            return null;
+        } finally {
+            raw.recycle();
+        }
     }
 
     /**
@@ -217,13 +227,15 @@ public final class AvatarManager {
         Bitmap circle = getCircularAvatarBitmap(context, avatarId, targetSizePx);
         if (circle != null) {
             imageView.setImageBitmap(circle);
-        } else {
-            // Safe fallback
-            RoundedBitmapDrawable rbd = RoundedBitmapDrawableFactory.create(context.getResources(),
-                    loadRawSvgBitmap(context, DEFAULT_AVATAR, targetSizePx));
-            rbd.setCircular(true);
-            rbd.setAntiAlias(true);
-            imageView.setImageDrawable(rbd);
+            return;
+        }
+
+        // Safe fallback to default avatar if requested avatar failed
+        if (!DEFAULT_AVATAR.equals(sanitizeAvatarId(avatarId))) {
+            Bitmap fallback = getCircularAvatarBitmap(context, DEFAULT_AVATAR, targetSizePx);
+            if (fallback != null) {
+                imageView.setImageBitmap(fallback);
+            }
         }
     }
 }

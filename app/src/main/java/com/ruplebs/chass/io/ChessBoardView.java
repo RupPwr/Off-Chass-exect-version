@@ -58,8 +58,12 @@ public final class ChessBoardView extends View {
     private final Paint pDot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pArrow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF squareRect = new RectF();
+    private final Path arrowHeadPath = new Path();
 
-    private final Map<Character, Drawable> pieceDrawables = new HashMap<>();
+    private static final char[] ALL_PIECES = {'P', 'p', 'N', 'n', 'B', 'b', 'R', 'r', 'Q', 'q', 'K', 'k'};
+    private final Map<Character, Drawable> pieceDrawables = new HashMap<>(16);
+    private int loadedPieceSizePx = 192;
 
     private int selected = -1;
     private int touchStart = -1;
@@ -203,11 +207,24 @@ public final class ChessBoardView extends View {
      */
     private void loadPieceDrawables() {
         Context c = getContext();
-        char[] pieces = {'P', 'p', 'N', 'n', 'B', 'b', 'R', 'r', 'Q', 'q', 'K', 'k'};
-        for (char p : pieces) {
-            Drawable d = PieceThemeManager.getDrawable(c, p, pieceThemeIndex);
+        if (c == null) return;
+        for (char p : ALL_PIECES) {
+            Drawable d = PieceThemeManager.getDrawable(c, p, pieceThemeIndex, loadedPieceSizePx);
             if (d != null) {
                 pieceDrawables.put(p, d);
+            }
+        }
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        int side = Math.min(w, h);
+        if (side > 0) {
+            int targetPx = Math.max(64, Math.min(256, Math.round(side / 8f)));
+            if (targetPx != loadedPieceSizePx) {
+                loadedPieceSizePx = targetPx;
+                loadPieceDrawables();
             }
         }
     }
@@ -374,28 +391,11 @@ public final class ChessBoardView extends View {
     }
 
     /**
-     * निर्धारित करता है कि क्या दिए गए मोहरे को 2-प्लेयर मोड में विपरीत दिशा (180°) में उन्मुख (rotate) करना है।
-     * केवल 2-प्लेयर मोड में प्लेयर 2 (ब्लैक) के सभी मोहरों (Pawns, Knight, Bishop, Rook, Queen, King)
-     * को 180° घुमाया जाता है, जबकि प्लेयर 1 (व्हाइट) के मोहरे सामान्य स्थिति (0°) में रहते हैं।
-     */
-    public static boolean shouldRotatePiece(char piece, boolean isTwoPlayerMode) {
-        return isTwoPlayerMode && piece != ChessGame.EMPTY && !ChessGame.isWhite(piece);
-    }
-
-    /**
      * Keeps the opposing side's pieces facing the player at the bottom of the board.
      */
     public static boolean shouldRotatePiece(char piece, boolean isTwoPlayerMode, boolean isFlipped) {
         return isTwoPlayerMode && piece != ChessGame.EMPTY
                 && (isFlipped ? ChessGame.isWhite(piece) : !ChessGame.isWhite(piece));
-    }
-
-    public static float getPieceRotationDegrees(char piece, boolean isTwoPlayerMode,
-                                                boolean blackToMove) {
-        if (piece == ChessGame.EMPTY) {
-            return 0f;
-        }
-        return isTwoPlayerMode && blackToMove ? 180f : 0f;
     }
 
     /**
@@ -794,13 +794,6 @@ public final class ChessBoardView extends View {
     }
 
     /**
-     * अंतिम चाल को दर्शाने वाला डिफ़ॉल्ट एम्बर एरो तीर बनाता है।
-     */
-    private void drawMoveArrow(Canvas canvas, int fromSq, int toSq) {
-        drawMoveArrow(canvas, fromSq, toSq, Color.argb(175, 245, 158, 11));
-    }
-
-    /**
      * प्रारंभिक वर्ग से गंतव्य वर्ग तक दिशात्मक तीर (Directional Arrow) चित्रित करता है।
      */
     private void drawMoveArrow(Canvas canvas, int fromSq, int toSq, int arrowColor) {
@@ -841,15 +834,15 @@ public final class ChessBoardView extends View {
         pArrow.setStrokeCap(Paint.Cap.ROUND);
         canvas.drawLine(sx, sy, shaftEndX, shaftEndY, pArrow);
 
-        // Arrowhead triangle
-        Path headPath = new Path();
-        headPath.moveTo(tipX, tipY);
-        headPath.lineTo(tipX - ux * headLen + px * headWidth, tipY - uy * headLen + py * headWidth);
-        headPath.lineTo(tipX - ux * headLen - px * headWidth, tipY - uy * headLen - py * headWidth);
-        headPath.close();
+        // Arrowhead triangle (reuses pre-allocated Path)
+        arrowHeadPath.reset();
+        arrowHeadPath.moveTo(tipX, tipY);
+        arrowHeadPath.lineTo(tipX - ux * headLen + px * headWidth, tipY - uy * headLen + py * headWidth);
+        arrowHeadPath.lineTo(tipX - ux * headLen - px * headWidth, tipY - uy * headLen - py * headWidth);
+        arrowHeadPath.close();
 
         pArrow.setStyle(Paint.Style.FILL);
-        canvas.drawPath(headPath, pArrow);
+        canvas.drawPath(arrowHeadPath, pArrow);
     }
 
     /**
@@ -864,12 +857,19 @@ public final class ChessBoardView extends View {
     }
 
     /**
-     * डिस्प्ले पंक्ति और कॉलम के आधार पर वर्ग का RectF बनाता है।
+     * डिस्प्ले पंक्ति और कॉलम के आधार पर वर्ग का पुनः-उपयोगी RectF सेट करता है (zero per-frame allocation)।
      */
     private RectF rect(int r, int c) {
         float x = left + c * sqSize;
         float y = top + r * sqSize;
-        return new RectF(x, y, x + sqSize, y + sqSize);
+        squareRect.set(x, y, x + sqSize, y + sqSize);
+        return squareRect;
+    }
+
+    @Override
+    public boolean performClick() {
+        super.performClick();
+        return true;
     }
 
     /**
@@ -1028,6 +1028,7 @@ public final class ChessBoardView extends View {
                     draggedSquare = -1;
                     draggedPiece = ChessGame.EMPTY;
                     hoveredSquare = -1;
+                    performClick();
                 }
                 touchStart = -1;
                 return true;
@@ -1160,6 +1161,13 @@ public final class ChessBoardView extends View {
             invalidate();
         });
         moveAnimator.addListener(new AnimatorListenerAdapter() {
+            private boolean wasCancelled = false;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                wasCancelled = true;
+            }
+
             @Override
             public void onAnimationEnd(Animator animation) {
                 isAnimating = false;
@@ -1167,6 +1175,11 @@ public final class ChessBoardView extends View {
                 animToSq = -1;
                 animPiece = ChessGame.EMPTY;
                 hasCustomStartCoords = false;
+
+                if (wasCancelled) {
+                    invalidate();
+                    return;
+                }
 
                 if (onComplete != null) {
                     onComplete.run();
@@ -1235,21 +1248,6 @@ public final class ChessBoardView extends View {
      */
     public float getBoardScale() {
         return boardScale;
-    }
-
-    /**
-     * @deprecated पुराने बाउंस एनीमेशन के स्थान पर अब triggerInwardPress() का उपयोग किया जाता है।
-     */
-    @Deprecated
-    public void triggerBoardBounce() {
-        triggerInwardPress();
-    }
-
-    /**
-     * सामान्य चाल एनीमेशन सहायक विधि।
-     */
-    private void animateMove(int from, int to, Runnable onComplete) {
-        animateMove(from, to, false, 0f, 0f, onComplete);
     }
 
     /**
@@ -1382,14 +1380,6 @@ public final class ChessBoardView extends View {
      */
     public float getSquareCenterY(int square) {
         return getSquareCenterY(square, top, sqSize, isFlipped);
-    }
-
-    /**
-     * जाँचता है कि क्या उंगली बोर्ड की सीमा से बाहर चली गई है (रद्दीकरण मार्जिन के साथ)।
-     */
-    public static boolean isCancelDrag(float x, float y, float left, float top, float sqSize, float cancelMargin) {
-        return (x < left - cancelMargin || x > left + 8 * sqSize + cancelMargin ||
-                y < top - cancelMargin || y > top + 8 * sqSize + cancelMargin);
     }
 
     /**

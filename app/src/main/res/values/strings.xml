@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Off Chass</string>
+    <string name="close">Close</string>
+    <string name="legal_version_subtitle">Version 2.1.0 • November 2026</string>
 </resources>

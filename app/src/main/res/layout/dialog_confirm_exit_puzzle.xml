@@ -1,107 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_card_rounded"
-    android:gravity="center_horizontal"
-    android:orientation="vertical"
-    android:paddingStart="24dp"
-    android:paddingTop="26dp"
-    android:paddingEnd="24dp"
-    android:paddingBottom="24dp">
+    android:fillViewport="true"
+    android:overScrollMode="ifContentScrolls"
+    android:scrollbars="none">
 
-    <!-- Puzzle Icon Circle -->
-    <FrameLayout
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@drawable/bg_avatar_circle">
-
-        <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center"
-            android:src="@drawable/ic_puzzle"
-            app:tint="@color/gold_accent" />
-    </FrameLayout>
-
-    <!-- Title -->
-    <TextView
-        android:id="@+id/tvExitPuzzleTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:fontFamily="sans-serif-black"
-        android:letterSpacing="0.04"
-        android:text="LEAVE PUZZLE?"
-        android:textColor="@color/text_primary"
-        android:textSize="18sp" />
-
-    <!-- Subtitle (Level info) -->
-    <TextView
-        android:id="@+id/tvExitPuzzleSubtitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:fontFamily="sans-serif-medium"
-        android:gravity="center"
-        android:text="Level 1 • Kingside Demolition"
-        android:textColor="@color/gold_accent"
-        android:textSize="14sp" />
-
-    <!-- Description -->
-    <TextView
-        android:id="@+id/tvExitPuzzleDesc"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:fontFamily="sans-serif"
-        android:gravity="center"
-        android:lineSpacingExtra="2dp"
-        android:text="Your puzzle attempt is in progress. Do you want to stay and keep solving, or exit to the levels list?"
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp" />
-
-    <!-- Action Buttons Row: Exit and Stay -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="22dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="26dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp">
 
-        <!-- Exit Button -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnExitPuzzle"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/surface_card"
-            android:fontFamily="sans-serif-bold"
-            android:text="Exit"
-            android:textAllCaps="false"
-            android:textColor="@color/red_accent"
-            android:textSize="14sp"
-            app:cornerRadius="24dp"
-            app:strokeColor="@color/surface_card_border"
-            app:strokeWidth="1dp" />
+        <!-- Puzzle Icon Circle -->
+        <FrameLayout
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_avatar_circle">
 
-        <!-- Stay Button (Primary Safe Action) -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnStayPuzzle"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/gold_accent"
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_puzzle"
+                app:tint="@color/gold_accent" />
+        </FrameLayout>
+
+        <!-- Title -->
+        <TextView
+            android:id="@+id/tvExitPuzzleTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
             android:fontFamily="sans-serif-black"
-            android:text="Stay"
-            android:textAllCaps="false"
-            android:textColor="@color/bg_dark"
-            android:textSize="14sp"
-            app:cornerRadius="24dp" />
-    </LinearLayout>
+            android:letterSpacing="0.04"
+            android:text="LEAVE PUZZLE?"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp" />
 
-</LinearLayout>
+        <!-- Subtitle (Level info) -->
+        <TextView
+            android:id="@+id/tvExitPuzzleSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:text="Level 1 • Kingside Demolition"
+            android:textColor="@color/gold_accent"
+            android:textSize="14sp" />
+
+        <!-- Description -->
+        <TextView
+            android:id="@+id/tvExitPuzzleDesc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:lineSpacingExtra="2dp"
+            android:text="Your puzzle attempt is in progress. Do you want to stay and keep solving, or exit to the levels list?"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <!-- Action Buttons Row: Exit and Stay -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Exit Button -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExitPuzzle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/surface_card"
+                android:fontFamily="sans-serif-bold"
+                android:text="Exit"
+                android:textAllCaps="false"
+                android:textColor="@color/red_accent"
+                android:textSize="14sp"
+                app:cornerRadius="@dimen/corner_radius_button"
+                app:strokeColor="@color/surface_card_border"
+                app:strokeWidth="1dp" />
+
+            <!-- Stay Button (Primary Safe Action) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnStayPuzzle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/gold_accent"
+                android:fontFamily="sans-serif-black"
+                android:text="Stay"
+                android:textAllCaps="false"
+                android:textColor="@color/bg_dark"
+                android:textSize="14sp"
+                app:cornerRadius="@dimen/corner_radius_button" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>
 

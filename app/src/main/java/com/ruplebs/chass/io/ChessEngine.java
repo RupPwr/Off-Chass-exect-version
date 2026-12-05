@@ -139,16 +139,16 @@ public final class ChessEngine {
         }
     }
 
-    // ट्रांसपोज़िशन टेबल (Transposition Table) - 65,536 प्रविष्टियाँ
+    // ट्रांसपोज़िशन टेबल (Transposition Table) - 65,536 प्रविष्टियाँ (लाज़ी आवंटन ताकि लो-RAM डिवाइस पर मेमोरी बचे)
     private static final int TT_SIZE = 1 << 16;
     private static final int TT_MASK = TT_SIZE - 1;
-    private static final long[] ttKey = new long[TT_SIZE];
-    private static final int[] ttDepth = new int[TT_SIZE];
-    private static final int[] ttScore = new int[TT_SIZE];
-    private static final byte[] ttFlag = new byte[TT_SIZE];
-    private static final int[] ttBestFrom = new int[TT_SIZE];
-    private static final int[] ttBestTo = new int[TT_SIZE];
-    private static final char[] ttBestPromo = new char[TT_SIZE];
+    private static long[] ttKey;
+    private static int[] ttDepth;
+    private static int[] ttScore;
+    private static byte[] ttFlag;
+    private static int[] ttBestFrom;
+    private static int[] ttBestTo;
+    private static char[] ttBestPromo;
 
     private static final byte TT_FLAG_EXACT = 0;
     private static final byte TT_FLAG_LOWER = 1; // बीटा कटऑफ (Beta Cutoff)
@@ -159,6 +159,32 @@ public final class ChessEngine {
     private static final int[][] killerFrom = new int[MAX_SEARCH_DEPTH][2];
     private static final int[][] killerTo = new int[MAX_SEARCH_DEPTH][2];
     private static final int[][] historyScores = new int[64][64];
+    private static final int[] CENTER_SQUARES = {27, 28, 35, 36}; // d5, e5, d4, e4
+
+    private static void ensureTablesAllocated() {
+        if (ttKey == null) {
+            ttKey = new long[TT_SIZE];
+            ttDepth = new int[TT_SIZE];
+            ttScore = new int[TT_SIZE];
+            ttFlag = new byte[TT_SIZE];
+            ttBestFrom = new int[TT_SIZE];
+            ttBestTo = new int[TT_SIZE];
+            ttBestPromo = new char[TT_SIZE];
+        }
+    }
+
+    /**
+     * Releases transposition table memory when the system is under memory pressure.
+     */
+    public static synchronized void releaseTables() {
+        ttKey = null;
+        ttDepth = null;
+        ttScore = null;
+        ttFlag = null;
+        ttBestFrom = null;
+        ttBestTo = null;
+        ttBestPromo = null;
+    }
 
     // मास्टर ओपनिंग बुक (Master Opening Book for 300+ Elo)
     private static final Map<String, String[]> OPENING_BOOK = new HashMap<>();
@@ -288,18 +314,31 @@ public final class ChessEngine {
 
     /**
      * थ्रेड-सुरक्षित सर्च संदर्भ वर्ग (Search Context Class)।
+     * मोनोटोनिक नैनो-टाइम और आवधिक जांच से प्रति-नोड ओवरहेड कम होता है।
      */
     private static final class SearchContext {
-        final long deadlineMs;
-        volatile boolean timeOut = false;
+        final long deadlineNs;
+        boolean timeOut = false;
+        int nodes = 0;
 
-        SearchContext(long deadlineMs) {
-            this.deadlineMs = deadlineMs;
+        SearchContext(long budgetMs) {
+            this.deadlineNs = System.nanoTime() + (budgetMs * 1_000_000L);
         }
 
         boolean isExpired() {
             if (timeOut) return true;
-            if (System.currentTimeMillis() >= deadlineMs) {
+            if ((++nodes & 511) == 0) {
+                if (System.nanoTime() >= deadlineNs || Thread.currentThread().isInterrupted()) {
+                    timeOut = true;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        boolean isExpiredImmediate() {
+            if (timeOut) return true;
+            if (System.nanoTime() >= deadlineNs || Thread.currentThread().isInterrupted()) {
                 timeOut = true;
                 return true;
             }
@@ -344,7 +383,7 @@ public final class ChessEngine {
     /**
      * चुने गए Elo लेवल के अनुसार AI की सर्वश्रेष्ठ चाल की तीव्र गणना करता है।
      */
-    public static String computeBestMove(ChessGame game, int elo) {
+    public static synchronized String computeBestMove(ChessGame game, int elo) {
         if (game == null) return null;
         ChessGame searchGame = game.copy();
         ChessGame.Side side = searchGame.sideToMove();
@@ -374,8 +413,9 @@ public final class ChessEngine {
         }
 
         // 3. सर्च टेबल रीसेट और संदर्भ आरंभ
+        ensureTablesAllocated();
         resetSearchTables();
-        SearchContext ctx = new SearchContext(System.currentTimeMillis() + profile.timeBudgetMs);
+        SearchContext ctx = new SearchContext(profile.timeBudgetMs);
 
         // 4. इटरेटिव डीपनिंग सर्च (Full-Window Root Search for true move ranking)
         List<ScoredMove> scoredMoves = new ArrayList<>();
@@ -390,7 +430,7 @@ public final class ChessEngine {
             List<ChessGame.Move> orderedMoves = orderMoves(searchGame, legalMoves, side, pvMove, 0);
 
             for (ChessGame.Move move : orderedMoves) {
-                if (ctx.isExpired() && depth > 1) {
+                if (ctx.isExpiredImmediate() && depth > 1) {
                     break;
                 }
 
@@ -499,7 +539,6 @@ public final class ChessEngine {
         if (profile.elo < 300) return null;
         List<ChessGame.MoveRecord> history = game.getHistory();
         if (history.size() > 8) return null;
-        if (profile.elo < 200) return null;
 
         // Elo के अनुसार ओपनिंग बुक उपयोग की संभावना
         double chance = profile.elo >= 1400 ? 0.96 : (profile.elo >= 700 ? 0.90 : (profile.elo >= 300 ? 0.80 : 0.30));
@@ -545,11 +584,14 @@ public final class ChessEngine {
         if (ctx.isExpired()) {
             return 0;
         }
+        if (ply >= MAX_SEARCH_DEPTH) {
+            return evaluate(game, side, positionalWeight, elo);
+        }
 
         boolean inCheck = game.check(side);
 
         // चेक एक्सटेंशन: चेक होने पर सर्च की गहराई 1 प्लाई बढ़ाएं
-        if (inCheck && depth > 0 && ply < MAX_SEARCH_DEPTH - 1 && elo >= 1000) {
+        if (inCheck && depth > 0 && ply < MAX_SEARCH_DEPTH - 2 && elo >= 1000) {
             depth++;
         }
 
@@ -607,11 +649,12 @@ public final class ChessEngine {
 
         for (ChessGame.Move move : ordered) {
             moveIndex++;
-            ChessGame.FastState snapshot = game.fastSnapshot();
-            game.apply(move, false);
-
+            // Evaluate capture BEFORE applying move so target square still holds victim piece
             boolean isCapture = (game.pieceAt(move.to) != ChessGame.EMPTY) || move.enPassant;
             boolean isPromotion = move.promotion != 0;
+
+            ChessGame.FastState snapshot = game.fastSnapshot();
+            game.apply(move, false);
             int score;
 
             // लेट मूव रिडक्शन (LMR): उच्च स्तर पर बिना खतरे वाली सामान्य चालों की गहराई घटाएं
@@ -776,6 +819,8 @@ public final class ChessEngine {
 
         int[] whitePawnsPerCol = new int[8];
         int[] blackPawnsPerCol = new int[8];
+        int[] whiteRooksPerCol = new int[8];
+        int[] blackRooksPerCol = new int[8];
 
         int whiteKingSq = -1;
         int blackKingSq = -1;
@@ -820,9 +865,7 @@ public final class ChessEngine {
                         whitePositional += passedBonus;
                     }
                 } else if (upper == 'R') {
-                    if (whitePawnsPerCol[c] == 0) {
-                        whitePositional += (blackPawnsPerCol[c] == 0 ? 25 : 15);
-                    }
+                    whiteRooksPerCol[c]++;
                     if (r == 1) whitePositional += 35;
                 }
             } else {
@@ -839,9 +882,7 @@ public final class ChessEngine {
                         blackPositional += passedBonus;
                     }
                 } else if (upper == 'R') {
-                    if (blackPawnsPerCol[c] == 0) {
-                        blackPositional += (whitePawnsPerCol[c] == 0 ? 25 : 15);
-                    }
+                    blackRooksPerCol[c]++;
                     if (r == 6) blackPositional += 35;
                 }
             }
@@ -851,7 +892,7 @@ public final class ChessEngine {
         if (whiteBishops >= 2) whitePositional += 35;
         if (blackBishops >= 2) blackPositional += 35;
 
-        // प्यादों की संरचना (Doubled & Isolated Pawns)
+        // प्यादों की संरचना (Doubled & Isolated Pawns) और रूक्स ओपन/सेमी-ओपन फ़ाइल बोनस
         for (int c = 0; c < 8; c++) {
             if (whitePawnsPerCol[c] > 1) whitePositional -= 16 * (whitePawnsPerCol[c] - 1);
             if (blackPawnsPerCol[c] > 1) blackPositional -= 16 * (blackPawnsPerCol[c] - 1);
@@ -865,6 +906,13 @@ public final class ChessEngine {
                     (c == 0 || blackPawnsPerCol[c - 1] == 0) &&
                     (c == 7 || blackPawnsPerCol[c + 1] == 0);
             if (blackIsolated) blackPositional -= 18;
+
+            if (whiteRooksPerCol[c] > 0 && whitePawnsPerCol[c] == 0) {
+                whitePositional += whiteRooksPerCol[c] * (blackPawnsPerCol[c] == 0 ? 25 : 15);
+            }
+            if (blackRooksPerCol[c] > 0 && blackPawnsPerCol[c] == 0) {
+                blackPositional += blackRooksPerCol[c] * (whitePawnsPerCol[c] == 0 ? 25 : 15);
+            }
         }
 
         // केंद्र नियंत्रण (Center Control Bonus for e4, d4, e5, d5)
@@ -951,8 +999,7 @@ public final class ChessEngine {
      */
     private static int getCenterBonus(ChessGame game, boolean isWhite) {
         int bonus = 0;
-        int[] centerSquares = {27, 28, 35, 36}; // d5, e5, d4, e4
-        for (int sq : centerSquares) {
+        for (int sq : CENTER_SQUARES) {
             char p = game.pieceAt(sq);
             if (p != ChessGame.EMPTY && ChessGame.isWhite(p) == isWhite) {
                 char upper = Character.toUpperCase(p);

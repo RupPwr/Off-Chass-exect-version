@@ -71,13 +71,30 @@ public class AvatarGridAdapter extends RecyclerView.Adapter<AvatarGridAdapter.Av
         }
 
         holder.itemView.setOnClickListener(v -> {
-            int currentPos = holder.getAdapterPosition();
+            int currentPos = holder.getBindingAdapterPosition();
             if (currentPos != RecyclerView.NO_POSITION) {
-                selectedAvatarId = item.getId();
-                notifyDataSetChanged();
+                String newId = avatars.get(currentPos).getId();
+                if (!newId.equals(selectedAvatarId)) {
+                    int prevPos = findPositionById(selectedAvatarId);
+                    selectedAvatarId = newId;
+                    if (prevPos != RecyclerView.NO_POSITION) {
+                        notifyItemChanged(prevPos);
+                    }
+                    notifyItemChanged(currentPos);
+                }
                 listener.onAvatarSelected(selectedAvatarId);
             }
         });
+    }
+
+    private int findPositionById(String avatarId) {
+        if (avatarId == null) return RecyclerView.NO_POSITION;
+        for (int i = 0; i < avatars.size(); i++) {
+            if (avatarId.equals(avatars.get(i).getId())) {
+                return i;
+            }
+        }
+        return RecyclerView.NO_POSITION;
     }
 
     @Override
@@ -90,8 +107,13 @@ public class AvatarGridAdapter extends RecyclerView.Adapter<AvatarGridAdapter.Av
     }
 
     public void setSelectedAvatarId(String avatarId) {
-        this.selectedAvatarId = AvatarManager.sanitizeAvatarId(avatarId);
-        notifyDataSetChanged();
+        String sanitized = AvatarManager.sanitizeAvatarId(avatarId);
+        if (sanitized.equals(this.selectedAvatarId)) return;
+        int prevPos = findPositionById(this.selectedAvatarId);
+        this.selectedAvatarId = sanitized;
+        int newPos = findPositionById(sanitized);
+        if (prevPos != RecyclerView.NO_POSITION) notifyItemChanged(prevPos);
+        if (newPos != RecyclerView.NO_POSITION) notifyItemChanged(newPos);
     }
 
     static class AvatarViewHolder extends RecyclerView.ViewHolder {
